@@ -19,7 +19,7 @@ def main():
         subprocess.run(
             [
                 Path(ziglang.__file__).parent / "zig.exe",
-                "c++",
+                "c++", "-mcpu=baseline",
                 "-std=c++17",
                 "-O1",
                 "-DNDEBUG",

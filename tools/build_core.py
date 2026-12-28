@@ -83,7 +83,7 @@ def build(game, host, zig, rules_only=False):
         subprocess.run(
             [
                 *cmd,
-                "c++",
+                "c++", "-mcpu=baseline",
                 "-std=c++17",
                 "-O1",
                 "-UNDEBUG",
@@ -111,7 +111,7 @@ def build(game, host, zig, rules_only=False):
         subprocess.run(
             [
                 *cmd,
-                "c++",
+                "c++", "-mcpu=baseline",
                 "-std=c++17",
                 "-O1",
                 "-DNDEBUG",

@@ -10,8 +10,9 @@ using System.Windows.Forms;
 // Built by distribution.package_portable. The only game data in this program is a sidebar delta.
 class PlayerInstall {
     const string GameHash = "@GAME@", BaseHash = "@BASE@", SideHash = "@SIDE@";
-    const string Title = "养猫助手 v0.1.11";
+    const string Title = "养猫助手 v0.1.12";
     static readonly string[] Files = { @FILES@ };
+    static readonly string[] PreviousPantry = { @OLD_PANTRY@ };
     static readonly string[] Previous = { @PREVIOUS@ };
     static readonly string[] Expected = { @EXPECTED@ };
     static readonly string[] Changes = { @CHANGES@ };
@@ -82,8 +83,8 @@ class PlayerInstall {
             && File.Exists(exe) && Hash(File.ReadAllBytes(exe))==GameHash,"游戏版本不匹配。仅支持 Steam Windows 构建 27561992。");
         Require(File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts),"msyh.ttc"))
             || File.Exists(Path.Combine(game,@"mods\RoomCatList\assets\native-ui.ttf")),"请先在 Windows 安装简体中文语言字体（微软雅黑）。");
-        int upgrade=-1;
-        string previous="";
+        var upgrades=new List<int>();
+        var previous=new Dictionary<int,string>();
         var pending=new List<int>();
         var files=new List<byte[]>();
         string source=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"files");
@@ -102,9 +103,9 @@ class PlayerInstall {
             if(File.Exists(dest)){
                 string old=Hash(File.ReadAllBytes(dest));
                 if(old==Expected[i])continue;
-                if(rel==@"mods\MewKitPantry\MewKitPantry.dll"&&old=="@OLD_PANTRY@")continue;
-                if(rel==@"mods\RoomCatList\RoomCatList.dll"&&Array.IndexOf(Previous,old)>=0){
-                    upgrade=i;previous=old;continue;
+                if((rel==@"mods\MewKitPantry\MewKitPantry.dll"&&Array.IndexOf(PreviousPantry,old)>=0)||
+                   (rel==@"mods\RoomCatList\RoomCatList.dll"&&Array.IndexOf(Previous,old)>=0)){
+                    upgrades.Add(i);previous[i]=old;continue;
                 }
                 // Keep the player's existing, verified stock two-mod load order.
                 if(rel=="chainloader.ini"&&old=="4a189ddb7a94adca19fc3010509dd4b91f3005c9e034b2604af6b908c2e66266")continue;
@@ -114,6 +115,7 @@ class PlayerInstall {
         }
         Closed();
         var created=new List<string>();
+        var backups=new List<KeyValuePair<string,string>>();
         try {
             foreach(int i in pending){
                 string file=Path.Combine(game,Files[i]);
@@ -124,24 +126,31 @@ class PlayerInstall {
                 }
                 Require(Hash(File.ReadAllBytes(file))==Expected[i],"写入校验失败。\n"+file);
             }
-            if(upgrade>=0){
+            foreach(int upgrade in upgrades){
                 Closed();
                 string dll=Path.Combine(game,Files[upgrade]);
                 string staged=dll+"."+Guid.NewGuid().ToString("N")+".tmp";
-                string bak=dll+".before-0111-"+Guid.NewGuid().ToString("N")+".bak";
+                string bak=dll+".before-0112-"+Guid.NewGuid().ToString("N")+".bak";
                 try{
                     using(var writer=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                         writer.Write(files[upgrade],0,files[upgrade].Length);
-                    Require(Hash(File.ReadAllBytes(staged))==Expected[upgrade]&&Hash(File.ReadAllBytes(dll))==previous,"插件文件已变化，请关闭游戏后再试。");
+                    Require(Hash(File.ReadAllBytes(staged))==Expected[upgrade]&&Hash(File.ReadAllBytes(dll))==previous[upgrade],"插件文件已变化，请关闭游戏后再试。");
                     File.Replace(staged,dll,bak);
-                    if(Hash(File.ReadAllBytes(dll))!=Expected[upgrade]){
-                        File.Replace(bak,dll,null);throw new IOException("升级校验失败，已恢复原版。");
-                    }
+                    backups.Add(new KeyValuePair<string,string>(dll,bak));
+                    Require(Hash(File.ReadAllBytes(dll))==Expected[upgrade],"升级校验失败。");
                 }finally{if(File.Exists(staged))File.Delete(staged);}
             }
         }catch{
+            bool restored=true;
+            backups.Reverse();
+            foreach(var pair in backups){
+                try {File.Replace(pair.Value,pair.Key,null);}
+                catch(IOException){restored=false;}
+                catch(UnauthorizedAccessException){restored=false;}
+            }
             created.Reverse();
             foreach(string file in created)try{File.Delete(file);}catch(IOException){}catch(UnauthorizedAccessException){}
+            if(!restored)throw new IOException("升级未完成，请保留插件目录下的 .bak 备份并核对两份插件。");
             throw;
         }
     }

@@ -13,7 +13,7 @@ from distribution.compat.sidebar import BASE, NEW
 base=Path(__file__).resolve().parent
 root=base.parent
 from distribution.dev_game import GAME as game
-version='0.1.11'
+version='0.1.12'
 build=root/'build/beta-27561992'/('player-'+version)
 name='AIMewKit-v'+version
 archive=Path(os.environ.get('AIMEWKIT_ARCHIVE',root/'releases'/(name+'.zip')))
@@ -43,14 +43,22 @@ def assemble():
     files['chainloader.ini']=(
         b'[Chainloader]\r\nScanPath=mods\r\nScanGameDir=0\r\nEnabled=1\r\nLogging=0\r\n'
         b'[LoadOrder]\r\nMod1=RoomCatList\\RoomCatList.dll\r\n\r\nMod2=MewKitPantry\\MewKitPantry.dll\r\n')
+    from tools.check_cpu import verify
+    # Always scan the actual buffers that go into the ZIP, including --offline
+    # packaging and direct invocations with previously compiled DLLs.
+    for key, data in files.items():
+        if key.endswith(".dll"):
+            verify(key,data)
     files['version.dll']=loader(offline=True)
     code=(installer_src/'PlayerInstall.cs').read_text('utf8')
     def strings(items):return ',\n'.join('@"'+x+'"' for x in items)
     args={'BASE':BASE,'SIDE':NEW,'GAME':exe,'FILES':strings(k.replace('/','\\') for k in files),
           'EXPECTED':strings(sha(v) if v else NEW for v in files.values()),
           'CHANGES':strings(f'{i},{sz},'+base64.b64encode(bytes.fromhex(data)).decode() for i,sz,data in changes)}
-    args['OLD_PANTRY']='10cf7bbd589d17f22c042715714866fc8726df8e2b64b9af9002b11c5a3e85f9'
-    args['PREVIOUS']=strings(['27404921c2059ff37643c207656b76fa0d422556f9170ef59ff4f3953fcd00cf',
+    args['OLD_PANTRY']=strings(['10cf7bbd589d17f22c042715714866fc8726df8e2b64b9af9002b11c5a3e85f9',
+                                '81bfb000c42a3defeea264370219cdf69ecf63e601406226dea07abff9d4062f'])
+    args['PREVIOUS']=strings(['e4965b1f014c27e0ca5db1f82101f9e6a54ecfe6c24d6e65e499c4629edeff2e',
+                              '27404921c2059ff37643c207656b76fa0d422556f9170ef59ff4f3953fcd00cf',
                               'a0a838ea5b6d03007d48f2b748c290e444fd351b65b841b29afc9c1ecb904267',
                               '39862a2ea2fb630a5e7bb4cc71bb4f5efa878ff69bfd73b6140414bff9d3086a',
                               'd0dbac4d4f0fa1ed35861ebe3469f793555e460aeaadd9f8e6f24b2475df09b8',
@@ -93,5 +101,6 @@ def assemble():
         assert z.testzip() is None and len(z.namelist())==len(payload)
     checksum=sha(archive.read_bytes())
     print(archive,archive.stat().st_size,checksum)
+    archive.with_suffix(".zip.sha256").write_text(checksum+"  "+archive.name+"\n",encoding="utf8")
 
 if __name__=='__main__':assemble()

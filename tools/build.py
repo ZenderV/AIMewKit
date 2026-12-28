@@ -9,6 +9,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Zig otherwise targets the build machine, including optional SIMD extensions.
+# Apply to every compilation AND link, including Zig's implicit runtime objects.
+WINDOWS_X64 = ("-target", "x86_64-windows-gnu", "-mcpu=baseline")
+
+
 def compiler_env():
     temp = ROOT / "build" / "zig-temp"
     temp.mkdir(parents=True, exist_ok=True)
@@ -36,7 +41,7 @@ def main():
             cli.error(f"缺少 {name}")
     if args.shared_preview and args.output:
         cli.error("开发预览不生成玩家包。")
-    archive = (args.output or ROOT/"releases/AIMewKit-v0.1.11.zip").resolve()
+    archive = (args.output or ROOT/"releases/AIMewKit-v0.1.12.zip").resolve()
     if not args.shared_preview:
         if archive.suffix.lower() != ".zip" or archive.exists() or archive.is_relative_to(game):
             cli.error("请用 --output 指定游戏目录外尚不存在的 ZIP 路径。")
@@ -58,6 +63,7 @@ def main():
     if not args.shared_preview:
         run("distribution.package_portable")
     if args.test:
+        run("tests.cpu")
         run("tests.preview" if args.shared_preview else "tests.installer")
 
 

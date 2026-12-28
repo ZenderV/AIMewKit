@@ -2,15 +2,17 @@
 
 《喵喵的结合》（Mewgenics）的非官方家园 Mod。先锁定想留下的猫，再让助手安排繁育房、摆放家具、挑选出征队伍。是否送走活猫，默认由你逐只确认。
 
-**玩家版 v0.1.11**　·　Windows 64 位　·　Steam 构建 **27561992**
+**玩家版 v0.1.12**　·　Windows 64 位　·　Steam 构建 **27561992**
 
-**[下载玩家安装包](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.11/AIMewKit-v0.1.11.zip)**　·　[发布说明与校验文件](https://github.com/ZenderV/AIMewKit/releases/tag/v0.1.11)　·　[玩家手册](docs/PLAYER.md)　·　[从源码构建](docs/BUILD.md)
+**[下载玩家安装包](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.12/AIMewKit-v0.1.12.zip)**　·　[发布说明与校验文件](https://github.com/ZenderV/AIMewKit/releases/tag/v0.1.12)　·　[玩家手册](docs/PLAYER.md)　·　[从源码构建](docs/BUILD.md)
 
 ## 安装与卸载
 
+v0.1.12 修复了旧包在部分 CPU 上启动闪退的问题。官方 v0.1.11 用户可直接升级。手动升级请同时更新猫舍与补粮两份 DLL，详见手动安装指南。
+
 先备份存档，正常启动一次游戏后完全退出。在 Steam 库中右键游戏，选择 **管理 → 浏览本地文件**，找到含有 `Mewgenics.exe` 和 `resources.gpak` 的目录。其他游戏构建尚未验证。
 
-1. 从 Release 的 **Assets** 下载 `AIMewKit-v0.1.11.zip`。GitHub 的 **Source code** 和 **Code → Download ZIP** 只包含源码。
+1. 从 Release 的 **Assets** 下载 `AIMewKit-v0.1.12.zip`。GitHub 的 **Source code** 和 **Code → Download ZIP** 只包含源码。
 2. 将整个 ZIP 解压到游戏目录外，保留 `files` 目录。Windows 需要安装简体中文字体。若已有其他加载器，请先备份，遇到同名文件冲突时停止安装。
 3. 选择下列一种方式安装，然后从 Steam 启动游戏。
 
@@ -27,10 +29,10 @@
 在下载目录打开 PowerShell，运行以下命令。
 
 ~~~powershell
-Get-FileHash -LiteralPath '.\AIMewKit-v0.1.11.zip' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\AIMewKit-v0.1.12.zip' -Algorithm SHA256
 ~~~
 
-v0.1.11 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.11/AIMewKit-v0.1.11.zip.sha256) 一致。
+v0.1.12 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.12/AIMewKit-v0.1.12.zip.sha256) 一致。
 
 ~~~text
 4c6501526e8d26a239f41a8432704f7cbd46c618d1d3baf167c42911f810d4fd
@@ -59,8 +61,8 @@ v0.1.11 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AI
 
 | 版本 | 用途 |
 | --- | --- |
-| **v0.1.11** | 玩家版。安装、升级和卸载说明均对应此版本 |
-| **0.2.0-dev.1** | 开发预览。可在相同家园快照上比较 pureX 1.2.1 与现有方案。共享核心只记录差异，实际操作仍由 v0.1.11 执行 |
+| **v0.1.12** | 玩家版。安装、升级和卸载说明均对应此版本 |
+| **0.2.0-dev.1** | 开发预览。可在相同家园快照上比较 pureX 1.2.1 与现有方案。共享核心只记录差异，实际操作仍由 v0.1.12 执行 |
 
 ## 模拟器与算法
 
@@ -96,7 +98,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --test
 ~~~
 
-首次构建自动获取固定版本的依赖，只读取本机的 `Mewgenics.exe` 和 `resources.gpak`。输出 `releases/AIMewKit-v0.1.11.zip`。`--test` 会在临时目录执行安装与卸载，不启动游戏。详见[完整构建、离线重建与开发预览](docs/BUILD.md)。
+首次构建自动获取固定版本的依赖，只读取本机的 `Mewgenics.exe` 和 `resources.gpak`。输出 `releases/AIMewKit-v0.1.12.zip`。`--test` 会在临时目录执行安装与卸载，不启动游戏。详见[完整构建、离线重建与开发预览](docs/BUILD.md)。
 
 ## 问题反馈
 

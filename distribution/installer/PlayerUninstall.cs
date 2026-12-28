@@ -12,6 +12,7 @@ class PlayerUninstall {
     const string Pantry=@"mods\MewKitPantry\MewKitPantry.dll";
     static readonly string[] Files={ @FILES@ };
     static readonly string[] Expected={ @EXPECTED@ };
+    static readonly string[] PreviousPantry={ @OLD_PANTRY@ };
     static readonly string[] Previous={ @PREVIOUS@ };
     static readonly StringComparer IgnoreCase=StringComparer.OrdinalIgnoreCase;
     static void Require(bool ok,string why){
@@ -70,7 +71,7 @@ class PlayerUninstall {
             string rel=Files[i],path=Target(game,rel);
             if(!File.Exists(path))continue;
             string hash=Hash(path);
-            bool known=hash==Expected[i]||(rel==Pantry&&hash=="@OLD_PANTRY@")||(rel==MainDll&&Array.IndexOf(Previous,hash)>=0);
+            bool known=hash==Expected[i]||(rel==Pantry&&Array.IndexOf(PreviousPantry,hash)>=0)||(rel==MainDll&&Array.IndexOf(Previous,hash)>=0);
             if(rel==MainDll)Require(known,"主插件与已知玩家版不符，未改动任何文件。");
             if(known)selected.Add(rel,hash);
             else kept.Add(rel);

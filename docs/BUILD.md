@@ -14,7 +14,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --test
 ~~~
 
-成功后得到 `releases/AIMewKit-v0.1.11.zip`。解压后可按[安装说明](../distribution/installer/安装说明.txt)使用，也可以按[手动安装指南](../distribution/installer/手动安装指南.txt)生成侧栏后自行复制。两份 DLL、生成表、编译日志及安装器中间文件位于 `build/beta-27561992/player-0.1.11/`。构建不启动游戏，不向游戏安装目录写入插件。
+成功后得到 `releases/AIMewKit-v0.1.12.zip`。解压后可按[安装说明](../distribution/installer/安装说明.txt)使用，也可以按[手动安装指南](../distribution/installer/手动安装指南.txt)生成侧栏后自行复制。两份 DLL、生成表、编译日志及安装器中间文件位于 `build/beta-27561992/player-0.1.12/`。构建不启动游戏，不向游戏安装目录写入插件。
 
 - `--test` 会解压刚生成的 ZIP，在临时目录中运行真正的安装器和卸载器。测试使用复制的 EXE，并为只读资源包创建硬链接，跨盘时改为复制。检查错误版本、损坏的安装包、文件冲突、重复安装、卸载中途失败回滚、卸载后文件清单、共享加载器及个人设置保留。测试还会独立复算离线网页内嵌的侧栏差分，核对手动安装和安装器的文件清单及哈希。此测试不涵盖游戏内实际加载或图形交互。
 - 省略 `--test` 可只编译并打包。已有同名 ZIP 时用 `--output ".\releases\local-2.zip"` 指定新文件，避免覆盖已有包。
@@ -36,6 +36,17 @@ python -m venv .venv
 ~~~
 
 输出在 `build/beta-27561992/player-0.2.0-dev.1/`，不会打包进玩家版。合成家园测试检查阶段切换、资料缺失、锁猫、日期回退和切档。共享核心只记录差异，原玩家版按钮仍然可以执行实际操作。
+
+## Windows x64 兼容性
+
+v0.1.12 起插件、ImGui 和编译器运行库的编译及链接均显式使用 `-target x86_64-windows-gnu -mcpu=baseline`。不得依赖构建电脑的 CPU 特性。链接后和打包前独立扫描自编译 DLL 的可执行节，遇到未知或越过基线的指令即中止。外部 Mewjector 加载器维持固定哈希，单独验证来源。测试不会启动游戏。
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -m tests.cpu
+.\.venv\Scripts\python.exe -B -m tools.check_cpu releases/AIMewKit-v0.1.12.zip
+~~~
+
+若同时在 `releases` 保留官方 v0.1.11 ZIP，可运行 `python -B -m tests.upgrade_cpu`。设置 `AIMEWKIT_GAME` 指向所需游戏目录。该测试在同盘临时目录验证两份旧 DLL 均被拦截、第二份被占用时回滚、升级、备份及卸载。
 
 ## 源码检查
 

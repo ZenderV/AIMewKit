@@ -1,0 +1,186 @@
+#pragma once
+#include "player_px_state.hpp"
+
+// One actual household, one click. Execution, confirmation and receipts remain
+// in the host. Never keep a pointer to the planner's call-local Context.
+namespace mewkit::px {
+struct PlayerGoal {
+    Options cfg;
+    std::set<std::string> goals;
+    Progress progress;
+    bool inherited=false;
+    PlayerGoal(const PlayerStudy& study,const Options& options):cfg(options),progress(study.record.progress()){
+        const bool active=study.record.twins&&study.facts.carriers>0;
+        cfg.focus=active?twin:"";
+        if(active)goals.insert(twin);
+        inherited=active&&study.record.inherited>=0;
+        // Admission has already finished. Do not plan a second admission.
+        cfg.autoAdmit=false;
+    }
+    Decision decide(const RoomSnapshot& s,const Profiles& genes,World w)const{
+        w.visitorId=0;w.outside.clear();w.entryRooms.clear();
+        w.transmittedParts.erase(twin);
+        if(inherited)w.transmittedParts.insert(twin);
+        return calculate(s,genes,std::move(w),cfg,goals,progress);
+    }
+};
+
+enum class LiveStatus { Waiting, Ready, Changed, NoPlan, Unsafe };
+
+inline bool validInputs(const PlayerStudy& study,const RoomSnapshot& s,const Profiles& genes,
+                        const World& w,Id menu){
+    if(!study.matches(s,w.slot,menu)||!same_day::valid(w.slot)||!w.effects||!w.resources||
+       !w.defenseKnown||w.defense()||w.rooms.empty()||pipeOccupant(s))return false;
+    RosterFacts actual;
+    auto lookup=[&](Id id,std::array<Id,2>& row){
+        if(!w.family.count(id))return false;
+        row=w.family.at(id);return true;
+    };
+    if(!rosterFacts(s,genes,lookup,actual,&study.facts)||actual.key!=study.facts.key)return false;
+    std::map<std::string,int> counts;
+    for(const auto& cat:s.cats){
+        auto it=genes.find(cat.id);
+        if(cat.location&&(it==genes.end()||!it->second.complete))return false;
+        if(!home(cat.location_key))continue;
+        if(it==genes.end()||it->second.dead||!w.aura.count(cat.id)||!w.rooms.count(cat.location_key))return false;
+        ++counts[cat.location_key];
+    }
+    for(const auto& [room,cap]:w.rooms)if(!findRoom(s,room)||counts[room]!=cap.count)return false;
+    return true;
+}
+
+// The identity of a decision excludes movable furniture effects. Reproject
+// those effects from the live rooms before starting any resident moves.
+inline std::string householdKey(const PlayerStudy& study,const RoomSnapshot& s,const Profiles& genes,
+                                const World& w,const Options& cfg){
+    std::ostringstream k;
+    const auto& r=study.record;
+    k<<w.slot<<' '<<s.cat_database<<' '<<s.scene<<' '<<s.generation<<' '<<study.menu<<' '
+     <<s.game_day<<' '<<r.first<<' '<<r.pair<<' '<<r.twins<<' '<<r.seen<<' '<<r.inherited
+     <<' '<<cfg.pureParty<<' '<<cfg.pureExtra<<' '<<cfg.minRoster<<' '<<cfg.allowBorrow
+     <<' '<<cfg.confirmGive<<' '<<cfg.furnish<<' '<<w.food<<' '<<w.boss<<' '<<w.countdown;
+    for(auto id:cfg.locked)k<<" L"<<id;
+    for(const auto& [name,cap]:w.rooms){
+        auto loc=findRoom(s,name);
+        k<<" R"<<name<<' '<<loc->component<<' '<<loc->generation;
+    }
+    for(const auto& c:s.cats){
+        k<<" C"<<c.id<<' '<<c.generation<<' '<<c.component<<' '<<cfg.admitted(s.game_day,c.id);
+        if(!genes.count(c.id))continue;
+        const auto& g=genes.at(c.id);
+        k<<' '<<g.seed<<' '<<c.details.revision<<' '<<g.dead<<' '<<g.retired<<' '<<g.banned
+         <<' '<<g.gearKnown<<' '<<g.aging<<' '<<g.has(twin)<<' '<<c.parents.valid;
+        for(auto p:c.parents.ids)k<<' '<<p;
+        for(const auto& item:g.worn)k<<' '<<std::quoted(item);
+    }
+    return k.str();
+}
+
+struct LivePlan {
+    Today fixed;
+    std::map<Id,std::string> origins;
+    std::string identity;
+    bool pinned=false;
+    std::set<Id> protectedThisClick;
+
+    void afterDelivery(){
+        // A verified departure changes the roster. Never consume a list of gifts.
+        fixed={};origins.clear();identity.clear();pinned=false;
+    }
+    bool located(const RoomSnapshot& s,bool placed)const{
+        if(origins.size()!=s.cats.size())return false;
+        for(const auto& c:s.cats){
+            if(!origins.count(c.id)||!fixed.cats.count(c.id))return false;
+            const auto& from=origins.at(c.id);
+            if(c.location_key!=(placed&&home(from)?fixed.cats.at(c.id).target:from))return false;
+        }
+        return true;
+    }
+    bool project(const RoomSnapshot& s,const World& w,Today& a)const{
+        a.projected=w.rooms;a.shifts=0;
+        if(!a.safe)return true; // Pure overflow: only the existing relief path may run.
+        for(const auto& cat:s.cats)if(home(cat.location_key)){
+            const auto& to=a.cats.at(cat.id).target;
+            if(!w.rooms.count(to))return false;
+            if(to==cat.location_key)continue;
+            a.projected.at(cat.location_key).adjust(w.aura.at(cat.id),-1);
+            a.projected.at(to).adjust(w.aura.at(cat.id),1);
+            ++a.shifts;
+        }
+        for(const auto& [room,cap]:a.projected)
+            if(cap.count<0||cap.count>roomPlaces(cap,false))return false;
+        for(const auto& [room,ids]:plannedPairs(a)){
+            if(!a.projected.count(room)||a.projected.at(room).sum.suppress>.99)return false;
+            for(auto id:ids)if(!a.cats.count(id)||a.cats.at(id).target!=room)return false;
+        }
+        return true;
+    }
+    static bool noPair(const RoomSnapshot& s,const Profiles& genes){
+        std::vector<const Cat*> adults;
+        for(const auto& c:s.cats)if(home(c.location_key)&&eligible(c,genes.at(c.id))){
+            for(auto mate:adults)
+                if(matchesPair(c,genes.at(c.id),*mate,genes.at(mate->id)))return false;
+            adults.push_back(&c);
+        }
+        return true;
+    }
+    LiveStatus update(const PlayerStudy& study,const RoomSnapshot& s,const Profiles& genes,
+                      const World& w,const Options& cfg,Id menu,bool placed,bool decorating,Today& out,bool box=false){
+        out={};out.complete=false;
+        if(!validInputs(study,s,genes,w,menu))return LiveStatus::Waiting;
+        auto key=householdKey(study,s,genes,w,cfg);
+        if(pinned){
+            if(key!=identity||!located(s,placed))return LiveStatus::Changed;
+        }else{
+            auto decision=PlayerGoal(study,cfg).decide(s,genes,w);
+            auto& plan=decision.plan;
+            if(!plan.complete||plan.remains||plan.incoming)return LiveStatus::NoPlan;
+            // A verified single-sex household still needs the normal expedition
+            // button. This exception never authorizes a move or a donation at home.
+            if(!plan.pure||!plan.pair.a||!plan.pair.b||plan.pureKeep.empty()){
+                if(!box||plan.pair.a||!noPair(s,genes))return LiveStatus::NoPlan;
+            }
+            origins.clear();
+            for(const auto& cat:s.cats){
+                if(!plan.cats.count(cat.id))return LiveStatus::Waiting;
+                origins.emplace(cat.id,cat.location_key);
+            }
+            fixed=std::move(plan);identity=std::move(key);
+        }
+        auto current=fixed;
+        if(!box&&!project(s,w,current)&&!decorating)return LiveStatus::Unsafe;
+        out=std::move(current);
+        return LiveStatus::Ready;
+    }
+    void pin(){
+        pinned=true;
+        protectedThisClick.insert(fixed.pureKeep.begin(),fixed.pureKeep.end());
+        for(const auto& [room,ids]:plannedPairs(fixed))
+            protectedThisClick.insert(ids.begin(),ids.end());
+    }
+    bool mayRelease(Id id,const Today& plan,const Options& cfg,int day)const{
+        return pinned&&id&&plan.pure&&plan.complete&&plan.housed>cfg.minRoster&&
+            !cfg.locked.count(id)&&!cfg.admitted(day,id)&&!protectedThisClick.count(id)&&
+            !plan.pureKeep.count(id)&&!plan.essential.count(id)&&plan.cats.count(id)&&
+            plan.pureKeep==fixed.pureKeep&&plannedPairs(plan)==plannedPairs(fixed);
+    }
+    std::string proof()const{
+        std::string key=identity;
+        for(const auto& [room,ids]:plannedPairs(fixed))
+            key+=" P"+room+" "+std::to_string(ids[0])+" "+std::to_string(ids[1]);
+        for(auto id:fixed.pureKeep)key+=" K"+std::to_string(id);
+        return key;
+    }
+};
+
+// Preserve the player's existing preferred roster, eligibility, ranking and
+// risk forecast. Use the actual parents for exclusions and borrowing prompts.
+inline void offerWithParents(const RoomSnapshot& s,const Profiles& genes,const World& w,
+                             const Options& cfg,const std::set<std::string>& goals,
+                             const Today& house,Today& live,BoxForecast& post){
+    live.pair=house.pair;live.backup=house.backup;live.additionalPairs=house.additionalPairs;
+    live.nursery=house.nursery;live.secondary=house.secondary;
+    live.essential=house.essential;
+    playerOffer(s,genes,w,cfg,goals,live,post);
+}
+} // namespace mewkit::px

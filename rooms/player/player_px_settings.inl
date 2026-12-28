@@ -4,14 +4,19 @@ void mkPxSettings(){
     auto& study=mkStudy;
     const auto& s=g_snapshot;
     const auto& r=study.record;
+#ifdef MK_PX_LIVE
+    ImGui::TextColored({.16f,.32f,.29f,1},"繁育目标    0.2.0-dev.3.2");
+    ImGui::TextWrapped("目标用于一键布置和留种。选猫出征时按新亲本名单核对借用。");
+#else
     ImGui::TextColored({.16f,.32f,.29f,1},"繁育预览    0.2.0-dev.3.1");
     ImGui::TextWrapped("目标仅用于对照，实际布置和出征仍按原设置执行。");
+#endif
     const bool current=s.valid&&s.in_house&&!s.suspended&&profileDb==s.cat_database&&
         study.owner==s.cat_database&&study.slot==slotName&&profileMenu==study.menu&&
         study.menu==mewkit::clean::menuGeneration.load()&&study.observedDay==s.game_day&&mkPrefsValid;
     auto status=current?study.status:Observation::Waiting;
     ImGui::BeginDisabled(mk.running||clickRun.mode||delivery.pending||mkRemains.id||mewkit::furniture::busy());
-    if(mkDate.paused())ImGui::TextWrapped("日期记录暂停，确认当前进度后再查看预览。");
+    if(mkDate.paused())ImGui::TextWrapped("日期记录暂停，确认当前进度后再继续。");
     else if(status==Observation::Damaged)ImGui::TextWrapped("繁育记录读取失败，已保留原文件。请检查后重新读档。");
     else if(status==Observation::WriteFailed)ImGui::TextWrapped("繁育记录保存失败，请检查目录权限后重新读档。");
     else if(status==Observation::Rewind){
@@ -34,7 +39,7 @@ void mkPxSettings(){
             if(r.pair>=0)ImGui::Text("首次观察到合格配对    第 %d 天",r.pair);
             if(r.twins){
                 ImGui::Text("家中双头    %d 只",study.facts.carriers);
-                if(!study.facts.carriers)ImGui::TextWrapped("缺少双头供体，预览暂按仅全 7 规划。");
+                if(!study.facts.carriers)ImGui::TextWrapped("缺少双头供体，暂按仅全 7 规划。");
                 if(r.seen>=0)ImGui::Text("首次观察到双头    第 %d 天",r.seen);
                 if(r.inherited>=0)ImGui::Text("首次观察到双头传承    第 %d 天",r.inherited);
                 else ImGui::TextWrapped("尚未观察到双头传承。");

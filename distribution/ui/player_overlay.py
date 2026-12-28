@@ -71,8 +71,10 @@ bool ReadNarrowString(""")
             "house/care/remains.inl", "house/delivery/surplus.inl", "player/player_decor.inl")]
         for group in ("house/daily", "ui/views"):
             files.extend(sorted((rooms / group).glob("*.inl")))
-        if "--shared-preview" in sys.argv:
+        if "--shared-preview" in sys.argv or "--shared-player" in sys.argv:
             files.append(rooms / "player/player_px_settings.inl")
+        if "--shared-player" in sys.argv:
+            files.append(rooms / "player/player_px_flow.inl")
         glyphs = "".join(path.read_text("utf8") for path in files)
         once('g_font_glyphs.AddBasicLatin();','g_font_glyphs.AddBasicLatin();g_font_glyphs.AddText("'+
              ''.join(sorted(set(re.findall('[一-鿿]', glyphs))))+'");')

@@ -10,6 +10,9 @@ ULONGLONG mkDeadline=0;
 #include "targets.inl"
 #ifdef MK_PX_PREVIEW
 #include "player_px_state.hpp"
+#ifdef MK_PX_LIVE
+#include "player_px_live.hpp"
+#endif
 namespace { mewkit::px::PlayerStudy mkStudy; }
 #endif
 #include "delivery.inl"

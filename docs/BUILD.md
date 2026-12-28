@@ -39,6 +39,18 @@ python -m venv .venv
 
 合成家园用例见[进度与目标测试](../tests/test_px_state.inl)和[原有预览测试](../tests/test_px_preview.inl)。测试使用临时目录，不读取个人存档。
 
+### 实际分房开发版
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --shared-player --test
+~~~
+
+输出目录为 `build/beta-27561992/player-0.2.0-dev.3.2/`。两个开发构建选项互斥，都不会生成发布包。构建和专项测试不启动游戏。
+
+**装入游戏后会执行实际操作。** 建议使用隔离的游戏目录和测试存档。先检查锁猫、最低留猫和投送确认设置。选定目标后，点击「一键布置」会按 pureX 1.2.1 分房和保护留种猫。关闭 NPC 投送确认时，符合条件的猫可直接送走。永久丢弃活猫仍须明确确认。出征需单独点击「选猫出征」。
+
+[适配层与执行边界](ALGORITHMS.md#实际分房和留种) · [专项测试](../tests/test_px_live.inl)
+
 ### 单独构建家具规划器
 
 安装前述构建依赖后运行第一条命令即可编译并测试原生模块。第二、三条命令用本人持有的游戏资源验证模拟器的实际占格、支撑、阁楼扩容与重复布置。
@@ -49,7 +61,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -m tests.furniture_sim
 ~~~
 
-首次构建取回[固定的 HiGHS 源码](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4)。后续可加 `--offline` 使用本地检出。求解器静态链接，运行原生规划无需 Python 或 SciPy。保留输出目录下的 `HiGHS-notices.txt`。仅开发预览和独立测试需要此依赖。
+首次构建取回[固定的 HiGHS 源码](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4)。后续可加 `--offline` 使用本地检出。求解器静态链接，运行原生规划无需 Python 或 SciPy。保留输出目录下的 `HiGHS-notices.txt`。开发构建和独立测试需要此依赖。
 
 单独构建输出 `build/puref/puref.dll`。预览构建把同一个原生对象链接进 `RoomCatList.dll`，并在预览目录输出独立测试用 `puref.dll`。测试仅加载独立库。游戏中的布置按钮仍调用旧版执行流程。不要将独立测试库安装到游戏。
 

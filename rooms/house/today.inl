@@ -3,6 +3,9 @@
 #include "training.hpp"
 namespace {
 #include "control.inl"
+#ifdef MK_PX_LIVE
+#include "player_px_flow.inl"
+#endif
 #include "move_evidence.inl"
 #include "update.inl"
 #include "batch.inl"

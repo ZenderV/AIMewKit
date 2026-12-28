@@ -82,6 +82,11 @@ bool mkBegin(bool automatic=false,bool recover=false,bool handover=false){
     if(mkDate.paused()&&(automatic||proposal!=MKBatch::None))return false;
     if(proposal!=MKBatch::None){
         MKRefresh(g_snapshot);mkUpdate(false);
+#ifdef MK_PX_LIVE
+        if((proposal==MKBatch::Rooms||proposal==MKBatch::Team)&&
+           (!mkUsesLivePlan()||!clickRun.live.pinned||clickRun.liveStatus!=MKLiveStatus::Ready||
+            !clickRun.current(g_snapshot)))return false;
+#endif
 #ifdef MK_PLAYER
         if(proposal==MKBatch::Team&&clickRun.mode==PlayerClick::Box){
             if(!clickRun.current(g_snapshot)||!today.playerExact||
@@ -310,5 +315,8 @@ std::string mkFingerprint(){
     for(auto& [id,bits]:today.essential)key+="/essential="+std::to_string(id)+","+std::to_string(bits);
     for(auto id:today.homeSupport)key+="/support="+std::to_string(id);
     for(auto id:today.team)key+="/"+std::to_string(id);
+#ifdef MK_PX_LIVE
+    if(mkUsesLivePlan())key+="/px="+clickRun.live.proof();
+#endif
     return key;
 }

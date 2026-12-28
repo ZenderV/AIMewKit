@@ -18,6 +18,10 @@ bool mkPlayerReady(bool open){
         return wait("正在同步当前家园","家园数据未同步，未执行本次操作");
     if(!r.slot.empty()&&slotName!=r.slot)return stop("已切换存档，本次操作已取消");
     r.slot=slotName;
+#ifdef MK_PX_LIVE
+    if(!mewkit::same_day::valid(slotName)||mkDate.slot!=slotName)
+        return wait("正在同步当前家园","家园数据未同步，未执行本次操作");
+#endif
     if(mkDate.failed)return stop("无法读写日期记录，请检查 mods/RoomCatList 的写入权限");
     if(mkDate.paused())return stop("当前第 "+std::to_string(s.game_day)+" 天，早于上次记录的第 "+
         std::to_string(mkDate.latest)+" 天。继续此进度请点分房，再点采用当前日期");
@@ -39,6 +43,9 @@ bool mkPlayerReady(bool open){
     mk.message.clear();
     mk.selected.clear();mk.plans.clear();mk.autoSources.clear();mkPendingGuests.clear();
     mkReview=false;mkStop=false;proposal=MKBatch::None;
+#ifdef MK_PX_LIVE
+    if(r.mode==PlayerClick::Arrange)mkLastRooms={};
+#endif
     r.starting=false;r.result.clear();r.expires=GetTickCount64()+120000;
     controller.updated=controller.stableSince=0;controller.note.clear();
     g_last_poll=0;
@@ -113,6 +120,9 @@ void mkCycle(bool open){
         return;
     }
     if(wasSending&&!delivery.pending){
+#ifdef MK_PX_LIVE
+        clickRun.live.afterDelivery();mkLastRooms={};
+#endif
         if(wasDiscard)++clickRun.discarded;else ++clickRun.given;
         ctl.updated=ctl.stableSince=0;g_last_poll=0;
         return;
@@ -165,6 +175,9 @@ void mkCycle(bool open){
 #endif
     );
     if(!idle)return;
+#ifdef MK_PX_LIVE
+    if(mkLivePaused(now))return;
+#endif
     if(mewkit::pipeOccupant(s)){ctl.stableSince=0;return;}
 #ifndef MK_PANEL_TEST
     if(HasPendingCatAction()||HasPendingCatMove()||NewbornBatchActive()||
@@ -199,7 +212,9 @@ void mkCycle(bool open){
     if(now-ctl.stableSince<(fast?600:3000))return;
     if(mewkit::overnight::run.awaitingReview(s.game_day))return;
     if(mewkit::overnight::run.mutationProbe)return;
-#ifdef MK_PX_PREVIEW
+#ifdef MK_PX_LIVE
+    if(mkUsesLivePlan()&&!clickRun.live.pinned)clickRun.live.pin();
+#elif defined(MK_PX_PREVIEW)
     // Only compare a stable player snapshot. No proposal, command or UI state is replaced.
     try{
         static mewkit::px::PlayerPreview comparison;
@@ -264,9 +279,23 @@ void mkCycle(bool open){
             }
             clickRun.guestsDone=true;
             if(clickRun.unplaced)Log("MK_PLAYER outside unverified or no entry="+std::to_string(clickRun.unplaced));
+#ifdef MK_PX_LIVE
+            // Preparation used the temporary admission plan. Start over on
+            // the real residents even when no visitor needed a native move.
+            ctl.updated=ctl.stableSince=0;g_last_poll=0;return;
+#endif
         }
+#ifdef MK_PX_LIVE
+        if(today.safe&&mkArrangeFurniture(now))return;
+        if(!clickRun.live.project(s,world,today)){
+            clickRun.liveStatus=MKLiveStatus::Unsafe;mkLivePaused(now);return;
+        }
+        if(today.safe&&!today.shifts)mkLastRooms=clickRun.live;
+        if(!clickRun.placed&&today.pure&&today.safe&&today.shifts)work=MKBatch::Rooms;
+#else
         if(mkArrangeFurniture(now))return;
         else if(!clickRun.placed&&today.pure&&today.safe&&today.shifts)work=MKBatch::Rooms;
+#endif
         else if(today.pure&&mkSurplus(now))return;
         else if(!today.pure||!today.safe||world.food<today.housed){
             done(mewkit::playerObstacle(today,world)+" "+mewkit::playerStage(today,preferences));return;

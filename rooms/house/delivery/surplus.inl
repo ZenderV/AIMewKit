@@ -541,6 +541,12 @@ bool mkGiveConsent(MKId id,MKId seed,int npc){
 // Recheck the actual actor at submission. The native action also rechecks
 // the game day, scene, cat id, seed, living state and recipient before handoff.
 bool mkPlayerCanGive(const roomcats::RoomSnapshot& s,MKId id,MKId seed){
+#ifdef MK_PX_LIVE
+    if(clickRun.liveStatus!=MKLiveStatus::Ready||!clickRun.live.mayRelease(id,today,preferences,s.game_day)||
+       !mewkit::px::validInputs(mkStudy,s,profiles,world,mewkit::clean::menuGeneration.load())||
+       clickRun.live.identity!=mewkit::px::householdKey(mkStudy,s,profiles,world,preferences)||
+       !clickRun.live.located(s,clickRun.placed))return false;
+#endif
     if(!clickRun.current(s)||clickRun.mode!=PlayerClick::Arrange||!clickRun.cleaned||
        !clickRun.guestsDone||!mkPrefsValid||mkDate.paused()||!seed||seed!=MKDelivery::identity(id)||
        !mewkit::findCat(s,id)||profiles.at(id).dead||preferences.locked.count(id)||
@@ -571,7 +577,15 @@ bool mkSurplus(ULONGLONG now){
        !watchError.empty()||!mk.same(s))return false;
     if(mkDeliveryBlocked){controller.pause("自动淘汰暂停，投送回执待核对");return true;}
 #if !defined(MK_PANEL_TEST) || defined(MK_PLAYER)
+#ifdef MK_PX_LIVE
+    auto goal=mewkit::px::PlayerGoal(mkStudy,preferences);
+    auto ids=mewkit_surplus::candidates(s,profiles,world,goal.cfg,today,goal.goals);
+    ids.erase(std::remove_if(ids.begin(),ids.end(),[&](auto id){
+        return !clickRun.live.mayRelease(id,today,preferences,s.game_day);
+    }),ids.end());
+#else
     auto ids=mewkit_surplus::candidates(s,profiles,world,preferences,today,watch.goals);
+#endif
     Offer selected;
     std::tuple<int,int,int> best{};
     for(auto id:ids){

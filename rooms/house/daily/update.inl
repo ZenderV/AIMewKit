@@ -65,12 +65,20 @@ void mkUpdate(bool npc){
     mkAfter={};
     preferences.grow=mewkit::lab::staged&&mewkit::lab::matched&&!mewkit::lab::fault&&
         mewkit::overnight::run.active()&&(mewkit::overnight::run.untilSeven()||preferences.complement);
-    today=mewkit::propose(g_snapshot,profiles,world,preferences,watch.goals,
-        (npc||controller.team||proposal==MKBatch::Team)?&mkAfter:nullptr);
-#ifdef MK_PLAYER
-    if(clickRun.mode==PlayerClick::Box&&!mk.running&&(npc||proposal==MKBatch::Team))
-        mewkit::playerOffer(g_snapshot,profiles,world,preferences,watch.goals,today,mkAfter);
+#ifdef MK_PX_LIVE
+    if(mkUsesLivePlan()){
+        mkLiveUpdate();
+        if(clickRun.liveStatus!=MKLiveStatus::Ready){controller.updated=GetTickCount64();return;}
+    }else
 #endif
+    {
+        today=mewkit::propose(g_snapshot,profiles,world,preferences,watch.goals,
+            (npc||controller.team||proposal==MKBatch::Team)?&mkAfter:nullptr);
+#ifdef MK_PLAYER
+        if(clickRun.mode==PlayerClick::Box&&!mk.running&&(npc||proposal==MKBatch::Team))
+            mewkit::playerOffer(g_snapshot,profiles,world,preferences,watch.goals,today,mkAfter);
+#endif
+    }
     mkBed=npc?mewkit::bedtime::inspect(g_snapshot,profiles,world,today):mewkit::bedtime::Review{};
     mkOrigin=mkOriginCard.trace(g_snapshot,world,profiles);
 #ifndef MK_PANEL_TEST

@@ -56,6 +56,11 @@ struct MKRoomCheck {
 };
 #ifdef MK_PLAYER
 struct PlayerClick {
+#ifdef MK_PX_LIVE
+    mewkit::px::LivePlan live;
+    mewkit::px::LiveStatus liveStatus=mewkit::px::LiveStatus::Waiting;
+    ULONGLONG liveWait=0;
+#endif
     enum Mode {Idle,Arrange,Box};
     Mode mode=Idle;
     MKId db=0,scene=0,generation=0;

@@ -25,6 +25,9 @@ void testPxPreview(){
     CHECK(initial.complete);
 #ifdef _WIN32
     testPxState(s,g,w,cfg,initial);
+#ifdef MK_PX_LIVE
+    testPxLive(s,g,w,cfg);
+#endif
 #endif
     auto incomplete=s;
     Cat outside;outside.id=99;outside.location=99;outside.location_key="pipe:0";

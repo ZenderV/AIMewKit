@@ -18,12 +18,14 @@ void mkLiveUpdate(){
     if(!run.current(s)||!mkPrefsValid||mkDate.paused()||mkOriginCard.preparing||
        !watchError.empty()||world.slot!=slotName)return;
     try{
+        auto boxKey=box?px::dispatchKey(s,profiles,world):std::string{};
+        if(box&&run.live.pinned&&run.live.boxKey!=boxKey){run.liveStatus=MKLiveStatus::Changed;return;}
         // Reuse the actual parents after an arrangement only in the very same
         // household. Changed cats, locks, settings or day require a fresh plan.
         if(box&&!run.live.pinned&&mkLastRooms.pinned&&
            px::validInputs(mkStudy,s,profiles,world,menu)&&
            mkLastRooms.identity==px::householdKey(mkStudy,s,profiles,world,preferences)&&
-           mkLastRooms.located(s,true)){
+           mkLastRooms.boxKey==boxKey&&mkLastRooms.located(s,true)){
             run.live=mkLastRooms;
             run.placed=true;
         }
@@ -32,9 +34,8 @@ void mkLiveUpdate(){
         run.liveStatus=status;
         if(status!=MKLiveStatus::Ready)return;
         if(box){
-            auto offer=propose(s,profiles,world,preferences,watch.goals,&mkAfter);
-            px::offerWithParents(s,profiles,world,preferences,watch.goals,today,offer,mkAfter);
-            today=std::move(offer);
+            run.live.boxKey=std::move(boxKey);
+            px::dispatch(s,profiles,world,px::PlayerGoal(mkStudy,preferences),today,mkAfter);
         }else if(!world.boss.empty()&&world.countdown==1){
             // Keep the existing defense reservation as an additional veto.
             today.tomorrow=propose(s,profiles,world,preferences,watch.goals).tomorrow;

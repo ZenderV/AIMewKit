@@ -76,7 +76,7 @@ size_t replay(const std::string& input,const std::string& response){
 }
 
 // Feed synthetic scans into the actual host control flow. No game hooks.
-void click(const RoomSnapshot& s,const Profiles& profiles,World world,Today today,
+World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today today,
            f::Job scan,px::PlayerStudy mkStudy,std::string slotName){
     struct {
         px::LivePlan live;
@@ -128,6 +128,69 @@ void click(const RoomSnapshot& s,const Profiles& profiles,World world,Today toda
     run.pf={};run.furnished=false;
     CHECK(!tick(scan)&&run.furnished&&!run.pf.started());
     std::cout<<"player click, stale request, retry, completion and unchanged inventory passed\n";
+    return world;
+}
+
+// Run the actual player adapters in sequence, replacing only observations and
+// the native action queue. The donor is removed only after a simulated receipt.
+void workflow(){
+    RoomSnapshot s;Profiles g;World w;Options cfg;
+    s.scene=10;s.valid=s.in_house=true;s.cat_database=1;s.game_day=41;
+    w.slot="steamcampaign02-"+std::string(16,'e');w.box="box:0";
+    w.food=6;w.resources=w.effects=w.defenseKnown=true;
+    cfg.autoRooms=cfg.rush=cfg.newBlood=cfg.autoCull=cfg.complement=cfg.autoBatch=true;
+    cfg.minRoster=0;cfg.allowBorrow=false;cfg.pureParty=1;cfg.pureExtra=3;
+    for(int i=0;i<2;++i){
+        CatLocation loc;loc.kind=LocationKind::Room;loc.component=i+1;
+        loc.key=i?"room:Attic":"room:Floor1_Large";s.locations.push_back(loc);
+        auto& cap=w.rooms[loc.key];cap.sum.comfort=4;cap.count=4;cap.sum.stim=i*7;
+        for(int k=0;k<4;k++){
+            Cat c;c.id=1+i*4+k;c.component=80+c.id;c.location_key=loc.key;c.location=loc.component;
+            c.active=c.details.valid=c.parents.valid=true;c.details.age=4;c.details.sex=k%2;
+            c.details.inbreeding=0;c.details.genetic.fill(6);c.details.real.fill(6);
+            auto& v=g[c.id];v.complete=v.gearKnown=true;v.seed=500+c.id;
+            v.libido=v.fertility=1;v.preferenceSex=2;v.mateCharm=6;
+            w.family[c.id]={};w.canBox.insert(c.id);w.aura[c.id]={};s.cats.push_back(c);
+        }
+    }
+    CatLocation box;box.key=w.box;box.kind=LocationKind::Box;box.component=99;s.locations.push_back(box);
+    px::PlayerStudy h;h.owner=s.cat_database;h.menu=3;h.slot=w.slot;h.status=px::Observation::Ready;
+    auto observe=[&]{
+        h.facts={};
+        CHECK(px::rosterFacts(s,g,[](Id,std::array<Id,2>&){return false;},h.facts));
+        px::advanceRecord(h.record,h.facts,s.game_day);
+    };
+    observe();px::LivePlan plan;Today a;
+    CHECK(plan.update(h,s,g,w,cfg,3,false,false,a)==px::LiveStatus::Ready);
+    plan.pin();
+    const auto pairs=px::plannedPairs(a);
+    f::Job job;
+    for(Id i=1;i<=3;i++)job.items.push_back(item(10+i,"set_spider_candelabra"));
+    w=click(s,g,w,a,job,h,w.slot);
+    CHECK(plan.project(s,w,a)&&px::plannedPairs(a)==pairs&&a.shifts>0);
+    for(auto& c:s.cats){
+        c.location_key=a.cats.at(c.id).target;
+        c.location=findRoom(s,c.location_key)->component;
+    }
+    w.rooms=a.projected;observe();
+    CHECK(plan.update(h,s,g,w,cfg,3,true,false,a)==px::LiveStatus::Ready&&!a.shifts);
+    CHECK(px::plannedPairs(a)==pairs);
+    auto it=std::find_if(s.cats.begin(),s.cats.end(),[&](const Cat& c){
+        return plan.mayRelease(c.id,a,cfg,s.game_day);
+    });
+    CHECK(it!=s.cats.end());
+    Id gone=it->id;
+    w.rooms.at(it->location_key).adjust(w.aura.at(gone),-1);
+    s.cats.erase(it);w.canBox.erase(gone);w.aura.erase(gone);g.erase(gone);
+    plan.afterDelivery();observe();cfg.autoRooms=cfg.autoCull=false;
+    CHECK(plan.update(h,s,g,w,cfg,3,false,false,a,true)==px::LiveStatus::Ready);
+    CHECK(!a.cats.count(gone)&&!a.pureKeep.count(gone));
+    BoxForecast post;
+    const auto expected=px::PlayerGoal(h,cfg).decide(s,g,w).plan.team;
+    px::dispatch(s,g,w,px::PlayerGoal(h,cfg),a,post);
+    CHECK(a.playerExact&&a.team==expected&&a.team.size()==1&&a.team.front()!=gone);
+    CHECK(post.added==1&&post.residents==6&&post.safe);
+    std::cout<<"J: pureX, pureF, room moves, donation receipt and fresh dispatch forecast OK\n";
 }
 
 void fixture(){
@@ -222,6 +285,6 @@ int main(int argc,char** argv){
         }
         auto dll=LoadLibraryW(L".\\puref.dll");CHECK(dll);
         solver=reinterpret_cast<Solver>(GetProcAddress(dll,"aimewkit_puref"));CHECK(solver);
-        fixture();return 0;
+        fixture();workflow();return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }

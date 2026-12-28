@@ -17,10 +17,13 @@ struct PlayerGoal {
         // Admission has already finished. Do not plan a second admission.
         cfg.autoAdmit=false;
     }
-    Decision decide(const RoomSnapshot& s,const Profiles& genes,World w)const{
+    void prepare(World& w)const{
         w.visitorId=0;w.outside.clear();w.entryRooms.clear();
         w.transmittedParts.erase(twin);
         if(inherited)w.transmittedParts.insert(twin);
+    }
+    Decision decide(const RoomSnapshot& s,const Profiles& genes,World w)const{
+        prepare(w);
         return calculate(s,genes,std::move(w),cfg,goals,progress);
     }
 };
@@ -79,13 +82,13 @@ inline std::string householdKey(const PlayerStudy& study,const RoomSnapshot& s,c
 struct LivePlan {
     Today fixed;
     std::map<Id,std::string> origins;
-    std::string identity;
+    std::string identity,boxKey;
     bool pinned=false;
     std::set<Id> protectedThisClick;
 
     void afterDelivery(){
         // A verified departure changes the roster. Never consume a list of gifts.
-        fixed={};origins.clear();identity.clear();pinned=false;
+        fixed={};origins.clear();identity.clear();boxKey.clear();pinned=false;
     }
     bool located(const RoomSnapshot& s,bool placed)const{
         if(origins.size()!=s.cats.size())return false;
@@ -165,22 +168,12 @@ struct LivePlan {
             plan.pureKeep==fixed.pureKeep&&plannedPairs(plan)==plannedPairs(fixed);
     }
     std::string proof()const{
-        std::string key=identity;
+        std::string key=identity+boxKey;
         for(const auto& [room,ids]:plannedPairs(fixed))
             key+=" P"+room+" "+std::to_string(ids[0])+" "+std::to_string(ids[1]);
         for(auto id:fixed.pureKeep)key+=" K"+std::to_string(id);
         return key;
     }
 };
-
-// Preserve the player's existing preferred roster, eligibility, ranking and
-// risk forecast. Use the actual parents for exclusions and borrowing prompts.
-inline void offerWithParents(const RoomSnapshot& s,const Profiles& genes,const World& w,
-                             const Options& cfg,const std::set<std::string>& goals,
-                             const Today& house,Today& live,BoxForecast& post){
-    live.pair=house.pair;live.backup=house.backup;live.additionalPairs=house.additionalPairs;
-    live.nursery=house.nursery;live.secondary=house.secondary;
-    live.essential=house.essential;
-    playerOffer(s,genes,w,cfg,goals,live,post);
-}
 } // namespace mewkit::px
+#include "player_px_dispatch.hpp"

@@ -290,7 +290,10 @@ void mkCycle(bool open){
         if(!clickRun.live.project(s,world,today)){
             clickRun.liveStatus=MKLiveStatus::Unsafe;mkLivePaused(now);return;
         }
-        if(today.safe&&!today.shifts)mkLastRooms=clickRun.live;
+        if(today.safe&&!today.shifts){
+            mkLastRooms=clickRun.live;
+            mkLastRooms.boxKey=mewkit::px::dispatchKey(s,profiles,world);
+        }
         if(!clickRun.placed&&today.pure&&today.safe&&today.shifts)work=MKBatch::Rooms;
 #else
         if(mkArrangeFurniture(now))return;

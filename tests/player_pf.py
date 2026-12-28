@@ -76,4 +76,4 @@ if __name__ == "__main__":
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--sim", action="store_true")
     args = parser.parse_args()
-    verify(root / "build/beta-27561992/player-0.2.0-dev.3.3/overlay", args.archive, args.sim)
+    verify(root / "build/beta-27561992/player-0.2.0-dev.3.4/overlay", args.archive, args.sim)

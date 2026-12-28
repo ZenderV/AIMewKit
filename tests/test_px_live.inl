@@ -61,9 +61,13 @@ void observe(PlayerStudy& h,const RoomSnapshot& s,const Profiles& g,const World&
     advanceRecord(h.record,h.facts,s.game_day);
 }
 
+#include "test_px_dispatch.inl"
+
 void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     s.scene=10;w.slot="steamcampaign01-"+std::string(16,'a');slotName=w.slot;
     cfg.minRoster=0;
+    CatLocation box;box.key=w.box;box.kind=LocationKind::Box;box.component=11;
+    s.locations.push_back(box);
     auto base=s;
     auto plain=g;
     int compared=0;
@@ -147,6 +151,7 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     clickRun.placed=true;mkLiveUpdate();
     CHECK(clickRun.liveStatus==LiveStatus::Ready&&today.shifts==0&&plannedPairs(today)==plannedPairs(locked));
     mkLastRooms=clickRun.live;
+    mkLastRooms.boxKey=dispatchKey(g_snapshot,g,world);
     std::cout<<"D: live batches, recheck, changed conditions and completed moves OK\n";
     auto& pinned=clickRun.live;
     auto protectedIds=pinned.protectedThisClick;
@@ -198,24 +203,30 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     clickRun={};clickRun.mode=PlayerClick::Box;
     mkLiveUpdate();
     CHECK(clickRun.placed&&plannedPairs(today)==plannedPairs(locked));
+    CHECK(clickRun.live.fixed.team==locked.team);
     auto parent=locked.pair.a;
-    for(int n=1;n<=4;++n){
-        auto opts=cfg;opts.pureParty=n;opts.autoRooms=false;
-        auto projected=propose(s,g,w,opts,{});
-        auto expected=projected;
-        expected.pair=locked.pair;expected.backup=locked.backup;expected.additionalPairs=locked.additionalPairs;
-        expected.nursery=locked.nursery;expected.secondary=locked.secondary;expected.essential=locked.essential;
-        BoxForecast post;
-        playerOffer(s,g,w,opts,{},expected,post);
-        offerWithParents(s,g,w,opts,{},locked,projected,post);
-        CHECK(projected.playerExact&&int(projected.team.size())==n&&projected.team==expected.team);
-    }
     auto limited=w;limited.canBox={parent};cfg.pureParty=1;cfg.allowBorrow=false;
-    auto offer=locked;BoxForecast post;
-    offerWithParents(s,g,limited,cfg,{},locked,offer,post);CHECK(!offer.playerExact);
-    cfg.allowBorrow=true;offer=locked;
-    offerWithParents(s,g,limited,cfg,{},locked,offer,post);
+    PlayerStudy loanStudy;observe(loanStudy,s,g,limited);
+    auto loanBase=PlayerGoal(loanStudy,cfg).decide(s,g,limited).plan;
+    auto offer=loanBase;BoxForecast post;
+    dispatch(s,g,limited,PlayerGoal(loanStudy,cfg),offer,post);
+    CHECK(!offer.playerExact&&offer.team.empty());
+    cfg.allowBorrow=true;offer=loanBase;
+    dispatch(s,g,limited,PlayerGoal(loanStudy,cfg),offer,post);
     CHECK(offer.playerExact&&offer.borrowed.size()==1&&playerConsent(offer,cfg));
+    preferences=cfg;profiles=g;world=limited;g_snapshot=s;mkStudy=loanStudy;mkLastRooms={};
+    clickRun={};clickRun.mode=PlayerClick::Box;mkLiveUpdate();
+    CHECK(today.playerExact&&today.borrowed==offer.team);
+    clickRun.live.pin();
+    Roster loan;loan.observe(s);
+    clickRun.waiting=true;
+    CHECK(!mkBuild(MKBatch::Team,loan,s,world,today)&&loan.plans.empty());
+    clickRun.resetPrompt();
+    CHECK(!mkBuild(MKBatch::Team,loan,s,world,today)&&loan.plans.empty());
+    clickRun.approved=true;clickRun.proof=mkFingerprint();
+    CHECK(mkBuild(MKBatch::Team,loan,s,world,today)&&loan.plans.size()==1&&loan.plans.count(parent));
+    world.canBox.clear();mkLiveUpdate();
+    CHECK(clickRun.liveStatus==LiveStatus::Changed&&!today.complete);
     auto solo=s;
     for(auto& c:solo.cats)c.details.sex=0;
     PlayerStudy only;observe(only,solo,g,w);
@@ -223,9 +234,13 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     CHECK(soloPlan.update(only,solo,g,w,cfg,1,false,false,result)==LiveStatus::NoPlan);
     CHECK(soloPlan.update(only,solo,g,w,cfg,1,false,false,result,true)==LiveStatus::Ready);
     CHECK(!result.pair.a);
+    dispatch(solo,g,w,PlayerGoal(only,cfg),result,post);
+    CHECK(result.playerExact&&result.team.size()==1&&result.borrowed.empty());
     auto defense=w;defense.boss="fixture";defense.countdown=0;
     CHECK(soloPlan.update(only,solo,g,defense,cfg,1,false,false,result,true)!=LiveStatus::Ready);
-    std::cout<<"F: original crew ranking, X=1..4 and parent borrowing OK\n";
+    std::cout<<"F: pinned crew, parent consent and defense OK\n";
+    testDispatch(base,plain,w,cfg);
+    testDispatchGuards(base,plain,w,cfg);
 }
 }
 void testPxLive(mewkit::RoomSnapshot s,mewkit::Profiles g,mewkit::World w,mewkit::Options cfg){

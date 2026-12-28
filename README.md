@@ -1,19 +1,48 @@
-# AIMewKit
+# AIMewKit · 养猫助手
 
-《喵喵的结合》（Mewgenics）的非官方家园助手。你可以锁定想留下的猫，让助手安排繁育房、摆放家具、筛选出征队伍，再决定哪些猫可以送走。
+《喵喵的结合》（Mewgenics）的非官方家园 Mod。先锁定想留下的猫，再让助手安排繁育房、摆放家具、挑选出征队伍。是否送走活猫，默认由你逐只确认。
 
-**Windows x64 · Steam Build 27561992 · 玩家版 v0.1.11**
+**玩家版 v0.1.11**　·　Windows 64 位　·　Steam 构建 **27561992**
 
-[安装与卸载](distribution/installer/安装说明.txt) · [手动安装与卸载](distribution/installer/手动安装指南.txt) · [玩家手册](docs/PLAYER.md) · [构建与测试](docs/BUILD.md) · [MIT 许可证](LICENSE)
+**[下载玩家安装包](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.11/AIMewKit-v0.1.11.zip)**　·　[发布说明与校验文件](https://github.com/ZenderV/AIMewKit/releases/tag/v0.1.11)　·　[玩家手册](docs/PLAYER.md)　·　[从源码构建](docs/BUILD.md)
 
-## 第一次使用
+## 安装与卸载
 
-1. **先备份存档。** 核对 Steam 构建号，正常启动过一次游戏后完全退出。其他构建尚未验证。
-2. 从 GitHub Releases 的 **Assets** 下载玩家包 `AIMewKit-v0.1.11.zip`，解压到游戏目录外，保留 `files` 文件夹。GitHub 的 **Code → Download ZIP** 只包含源码。
-3. **任选一种方式安装。** 运行 `安装养猫助手.exe`，选择游戏目录中的 `Mewgenics.exe`。若不想运行包里的 EXE，请按[手动安装指南](distribution/installer/手动安装指南.txt)用随包的离线网页生成侧栏，再复制文件。遇到加载器冲突请停止，不要覆盖其他 Mod。
-4. 从 Steam 启动游戏。进入家园，先打开「分房 / 锁猫」核对名单，再到「设置」确认留猫下限和投送选项。
+先备份存档，正常启动一次游戏后完全退出。在 Steam 库中右键游戏，选择 **管理 → 浏览本地文件**，找到含有 `Mewgenics.exe` 和 `resources.gpak` 的目录。其他游戏构建尚未验证。
 
-> **投送和丢弃活猫会永久移除它们。** 默认逐只确认活猫投送。关闭这个选项后，一键布置可以直接送走符合条件的猫。丢弃活猫仍需单独确认。卸载无法撤销已经保存的操作。
+1. 从 Release 的 **Assets** 下载 `AIMewKit-v0.1.11.zip`。GitHub 的 **Source code** 和 **Code → Download ZIP** 只包含源码。
+2. 将整个 ZIP 解压到游戏目录外，保留 `files` 目录。Windows 需要安装简体中文字体。若已有其他加载器，请先备份，遇到同名文件冲突时停止安装。
+3. 选择下列一种方式安装，然后从 Steam 启动游戏。
+
+| 方式 | 操作 |
+| --- | --- |
+| [安装器与升级说明](distribution/installer/安装说明.txt) | 运行 `安装养猫助手.exe`，选择游戏目录中的 `Mewgenics.exe`。安装器使用 .NET Framework 4.8。 |
+| [首次手动安装](distribution/installer/手动安装指南.txt) | 无需运行包内两个 EXE。用 Edge 或 Chrome 打开 `手动安装/生成侧栏.html`，按提示选择游戏文件，保存 `house.swf` 到解压目录的 `files/mods/RoomCatList/swfs/`，再按指南复制文件。 |
+
+手动安装网页可断网使用，只在本机读取游戏文件。**直接复制刚解压的 `files` 会缺少家园侧栏。** 两种方式都会在游戏启动时加载插件 DLL。
+
+<details>
+<summary>校验下载的 ZIP</summary>
+
+在下载目录打开 PowerShell，运行以下命令。
+
+~~~powershell
+Get-FileHash -LiteralPath '.\AIMewKit-v0.1.11.zip' -Algorithm SHA256
+~~~
+
+v0.1.11 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.11/AIMewKit-v0.1.11.zip.sha256) 一致。
+
+~~~text
+4c6501526e8d26a239f41a8432704f7cbd46c618d1d3baf167c42911f810d4fd
+~~~
+
+</details>
+
+**首次进入家园**，先打开「分房 / 锁猫」检查名单，再到「设置」确认留猫下限和投送选项。
+
+> **投送或丢弃活猫会永久移除它们。** 关闭投送确认后，一键布置可以直接送走符合条件的猫。丢弃活猫仍需单独确认。
+
+**卸载时**，先退出游戏，再运行 `卸载养猫助手.exe`，或按[手动卸载步骤](distribution/installer/手动安装指南.txt)和随包的文件清单移走本次新增的文件。请保留个人设置、备份和其他 Mod 共用的加载器。卸载无法撤销已保存的游戏操作。
 
 ## 家园里能做什么
 
@@ -71,7 +100,7 @@ python -m venv .venv
 
 ## 问题反馈
 
-请提供游戏构建号、助手版本、复现步骤和预期结果。日志保存在本机，可能记录家园名单、亲缘与操作。公开反馈时只附必要片段，遮盖猫名、账号、路径和存档标识。请勿上传完整日志、存档、游戏文件或崩溃转储。
+请在 [Issues](https://github.com/ZenderV/AIMewKit/issues) 提供游戏构建号、助手版本、复现步骤和预期结果。日志保存在本机，可能记录家园名单、亲缘与操作。公开反馈时只附必要片段，遮盖猫名、账号、路径和存档标识。请勿上传完整日志、存档、游戏文件或崩溃转储。
 
 ## 许可与致谢
 

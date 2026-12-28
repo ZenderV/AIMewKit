@@ -5,7 +5,7 @@ void mkPxSettings(){
     const auto& s=g_snapshot;
     const auto& r=study.record;
 #ifdef MK_PX_LIVE
-    ImGui::TextColored({.16f,.32f,.29f,1},"繁育目标    0.2.0-dev.3.4");
+    ImGui::TextColored({.16f,.32f,.29f,1},"繁育目标    0.2.0-dev.3.5");
     ImGui::TextWrapped("一键布置使用 pureX 分房和留种，启用自动摆家具时由 pureF 规划。选猫出征采用 pureX 名单，缺员时借用亲本须单独确认。");
 #else
     ImGui::TextColored({.16f,.32f,.29f,1},"繁育预览    0.2.0-dev.3.1");
@@ -47,5 +47,12 @@ void mkPxSettings(){
         }
     }
     ImGui::EndDisabled();
+#ifdef MK_PX_LIVE
+    if(current&&mkRecent.visible(slotName,s.cat_database,profileMenu)){
+        ImGui::Spacing();
+        ImGui::TextColored({.16f,.32f,.29f,1},"最近一次操作 · 第 %d 天",mkRecent.day);
+        ImGui::TextWrapped("%s",mkRecent.text.c_str());
+    }
+#endif
     ImGui::Spacing();ImGui::Separator();ImGui::Spacing();
 }

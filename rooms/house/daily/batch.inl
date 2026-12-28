@@ -137,6 +137,14 @@ bool mkBegin(bool automatic=false,bool recover=false,bool handover=false){
     }
     executing=proposal;proposal=MKBatch::None;mkStop=false;g_last_poll=0;
     expected=std::move(sources);predicted=today.projected;
+#ifdef MK_PX_LIVE
+    if(clickRun.mode&&executing!=MKBatch::None){
+        clickRun.flow.batch(executing==MKBatch::Admit?MKStage::Guests:
+            executing==MKBatch::Rooms?MKStage::Rooms:MKStage::Box,mk.total);
+        if(executing==MKBatch::Team)
+            clickRun.flow.quality=mewkit::workflow::teamQuality(g_snapshot,profiles,today);
+    }
+#endif
     if(executing==MKBatch::Team){
         predicted=mewkit::departures(g_snapshot,world,today,{today.team.begin(),today.team.end()}).rooms;
     }
@@ -231,12 +239,22 @@ void mkFinish(){
 #ifdef MK_PLAYER
     if(ok&&clickRun.mode==PlayerClick::Arrange&&executing==MKBatch::Admit){
         clickRun.guestsDone=true;clickRun.joined=mk.history.size();
+#ifdef MK_PX_LIVE
+        clickRun.flow.stage=MKStage::Breed;
+#else
         clickRun.unplaced-=std::min(clickRun.unplaced,clickRun.joined);
+#endif
         g_last_poll=0;
         Log("MK_PLAYER arrived day="+std::to_string(mk.day)+" count="+std::to_string(clickRun.joined));
     }else if(ok&&clickRun.mode==PlayerClick::Arrange&&executing==MKBatch::Rooms){
         clickRun.placed=true;g_last_poll=0;
+#ifdef MK_PX_LIVE
+        clickRun.flow.stage=MKStage::Surplus;
+#endif
     }else if(clickRun.mode&&executing!=MKBatch::Admit){
+#ifdef MK_PX_LIVE
+        if(ok&&executing==MKBatch::Team)clickRun.flow.complete=true;
+#endif
         clickRun.end(controller.note);
         controller.rooms=controller.team=controller.admit=false;
     }

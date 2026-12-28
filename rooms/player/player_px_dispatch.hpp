@@ -150,9 +150,15 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
     if(int(away.size())>n||!departures(s,w,a,away).conflict.empty())
         return refuse("出征后房间不安全，请先检查家园。");
     const int regular=int(a.team.size());
+    bool solePair=false;
     auto shortTeam=[&](){
-        refuse("可安全出征 "+std::to_string(regular)+" / "+std::to_string(n)+
-               " 只。请调低人数或等待后备猫长大。"+(cfg.allowBorrow?"":" 已关闭借用亲本。"));
+        auto note="可安全出征 "+std::to_string(regular)+" / "+std::to_string(n)+" 只。";
+        if(solePair)note+="需保留仅有的一对低亲缘合格全 7 亲本。";
+        else if(!parents.empty()){
+            note+="当晚亲本 "+std::to_string(parents.size())+" 只。";
+            if(!cfg.allowBorrow)note+="已关闭借用亲本。";
+        }
+        refuse(note+(regular?"请调低人数或等待后备猫成年。":"请等待后备猫成年或检查入箱条件。"));
     };
     if(starter){
         if(regular<n)return shortTeam();
@@ -161,6 +167,11 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
     }else if(regular<n){
         if(!cfg.allowBorrow)return shortTeam();
         LoanGuard guard(s,g,w,a,!goal.cfg.focus.empty());
+        // Explain only a constraint verified in the retained census.
+        if(parents.size()==2&&guard.lowPairs.size()==1){
+            const auto& pair=guard.lowPairs.front();
+            solePair=parents.count(pair.first)&&parents.count(pair.second);
+        }
         for(auto id:loans){
             if(!canDepart(s,g,w,cfg,a,id)||!guard.rows.count(id)||a.essential.count(id)||
                cfg.admitted(s.game_day,id)||branch_policy::fixedResident(*findCat(s,id),g.at(id),w,cfg)||

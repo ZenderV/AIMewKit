@@ -10,6 +10,7 @@ inline void apply(Item& item,const Step& step){
 }
 struct Replay {
     std::string mode;
+    bool whole=false;
     double before=0,upper=0,usage=0,after=0;
     std::vector<Step> steps;
     Rows finalRows;
@@ -31,6 +32,12 @@ inline Replay preflight(const std::string& request,const std::string& response,
     std::string line;
     std::getline(in,line);
     check(bool(std::getline(in,line))&&!line.empty(),"missing comparison");
+    if(line!="-"){
+        // The fifth comparison field reports which candidate won. Display only.
+        std::istringstream meta(line);
+        std::string status,attempts,local,global,chosen;
+        if(meta>>status>>attempts>>local>>global>>chosen)result.whole=chosen=="1";
+    }
     auto& rows=result.finalRows;
     rows=index(job);
     std::map<std::string,std::vector<Id>> rooms;

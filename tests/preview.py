@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import ziglang
 from tools.build import compiler_env, ROOT as root
 live = "--shared-player" in sys.argv
-version = "0.2.0-dev.3.4" if live else "0.2.0-dev.3.1"
+version = "0.2.0-dev.3.5" if live else "0.2.0-dev.3.1"
 overlay = root / f"build/beta-27561992/player-{version}/overlay"
 
 

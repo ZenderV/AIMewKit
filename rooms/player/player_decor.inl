@@ -15,6 +15,9 @@ bool mkArrangeFurniture(ULONGLONG now){
     };
     auto skipRest=[&](const std::string& why){
         Log("MK_FURN skip remaining "+why);
+#ifdef MK_PX_LIVE
+        run.flow.skip(why);
+#endif
         run.furnished=run.omitDecor=true;run.search={};run.scanSince=0;
         controller.updated=controller.stableSince=0;g_last_poll=0;
         return true;

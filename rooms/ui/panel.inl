@@ -21,6 +21,7 @@ namespace { mewkit::px::PlayerStudy mkStudy; }
 #include "player_furniture.hpp"
 #ifdef MK_PF_LIVE
 #include "player_pf.hpp"
+#include "player_status.hpp"
 #endif
 #endif
 #include "today.inl"
@@ -36,6 +37,9 @@ void MKReset(){
 #ifdef MK_PLAYER
     resetPlayerPanel();
     if(clickRun.mode){clickRun.end("场景变化，已停止");controller.rooms=controller.admit=controller.team=false;}
+#ifdef MK_PX_LIVE
+    mkRecent={};mkLastRooms={};
+#endif
 #endif
     mkNights.resetCandidate();
     if(mk.running)roomcats::CancelCatMove();
@@ -84,6 +88,12 @@ void MKObserve(){
     }
     mk.tick(g_snapshot,mkStop);
     if(mk.history.size()>before) {
+#ifdef MK_PX_LIVE
+        if(clickRun.mode&&executing!=MKBatch::None){
+            clickRun.flow.moved(mk.history.size(),GetTickCount64());
+            if(executing==MKBatch::Admit&&clickRun.unplaced)--clickRun.unplaced;
+        }
+#endif
         const auto& t=mk.history.back();
         mkJournal.add(mk.day,"移动 #"+std::to_string(t.id)+"   "+mkDest(t.source)+" → "+mkDest(t.target));
         Log("MK_MOVE "+std::to_string(mk.day)+" "+std::to_string(t.id)+" "+t.source+" "+t.target);

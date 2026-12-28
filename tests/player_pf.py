@@ -45,20 +45,45 @@ def simulator(work, binary):
     print("Synthetic player and simulator PF2 observations and solver output matched")
 
 
+def host_fixture(overlay, work):
+    """Use the actual click, player loop and batch setup. Replace native IO in the fixture."""
+    def host(name):
+        path = root/"rooms/house/daily"/name
+        text = (overlay/name).read_text("utf8")
+        if text != path.read_text("utf8"):
+            raise RuntimeError(f"Stale host fixture {name}")
+        return text
+
+    control = host("control.inl")
+    cycle = host("cycle.inl")
+    batch = host("batch.inl")
+    click = control[control.index("mewkit::workflow::Recent mkRecent;"):control.index("bool mkKeepLiveHouse")]
+    ready = cycle[cycle.index("bool mkPlayerReady"):cycle.index("#endif\nvoid mkCycle")]
+    body = cycle[cycle.index("#ifdef MK_PLAYER\n    if(clickRun.starting"):cycle.index("#else\n    if(ctl.rooms&&ctl.roomDay")]
+    setup = batch[batch.index("    expected=std::move(sources);"):batch.index('    Log("MK_BEGIN ')]
+    finish = batch[batch.index("#ifdef MK_PLAYER\n    if(ok&&clickRun.mode==PlayerClick::Arrange&&executing==MKBatch::Admit)"):batch.index("}\nstd::string mkFingerprint(){")]
+    build = batch[:batch.index('#include "player_arrival.inl"')]
+    for name, source in {"click": "#ifdef MK_PX_LIVE\n"+click, "ready":ready, "cycle":body+"#endif\n",
+                         "batch":build, "setup":setup, "finish":finish}.items():
+        (work/f"fixture_{name}.inl").write_text(source, encoding="utf8")
+
+
 def verify(overlay, archive=None, compare_sim=False):
-    for source in [*(root/"rooms/player").glob("player_pf*"),
+    for source in [root/"rooms/player/player_status.hpp", root/"rooms/player/player_workflow.hpp",
+                   *(root/"rooms/player").glob("player_pf*"),
                    *((root/"rooms/furniture"/f"pf_{key}.hpp") for key in ("input","model","grid"))]:
         if source.read_text("utf8") != (overlay/source.name).read_text("utf8"):
             raise RuntimeError(f"Rebuild --shared-player before testing {source.name}")
     with TemporaryDirectory(dir=root / "build") as folder:
         work = Path(folder)
+        host_fixture(overlay, work)
         exe = work / "pf_live.exe"
         binary = overlay.parent/"puref.dll"
         copyfile(binary, work/"puref.dll")
         flags = "NDEBUG NOMINMAX MK_BETA_PURE MK_PLAYER MK_PX_SHARED MK_PX_PREVIEW MK_PX_LIVE MK_PF_LIVE IMGUI_USE_WCHAR32"
         subprocess.run([
             Path(ziglang.__file__).parent / "zig.exe", "c++", "-std=c++17", "-O0", "-mcpu=baseline",
-            "-fno-sanitize=all", "-fms-extensions", *("-D"+x for x in flags.split()), "-I"+str(overlay),
+            "-fno-sanitize=all", "-fms-extensions", *("-D"+x for x in flags.split()), "-I"+str(overlay), "-I"+str(work),
             root/"tests/pf_live.cpp", "-o", exe,
         ], cwd=work, env=dict(os.environ, **compiler_env()), check=True)
         subprocess.run([exe], cwd=work, check=True, timeout=60)
@@ -76,4 +101,4 @@ if __name__ == "__main__":
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--sim", action="store_true")
     args = parser.parse_args()
-    verify(root / "build/beta-27561992/player-0.2.0-dev.3.4/overlay", args.archive, args.sim)
+    verify(root / "build/beta-27561992/player-0.2.0-dev.3.5/overlay", args.archive, args.sim)

@@ -15,6 +15,7 @@
             }
             work.added=work.expected.added(old);
             work.input=pf::packet(s,profiles,world,today,next,work.expected.stage,work.added);
+            run.flow.planning(now);
             work.ticket=pf::worker.start(work.input);
             return true;
         }
@@ -24,10 +25,15 @@
             if(work.input!=pf::packet(s,profiles,world,today,next,work.expected.stage,work.added))
                 return stop("规划期间房间或猫咪资料已变化，请重新布置");
             work.plan=pf::preflight(work.input,pf::worker.take(work.ticket),next,work.added);
-            if(work.plan.mode=="skip")return skipRest("家具布局无法核实");
+            run.flow.planned();
+            if(work.plan.mode=="skip"){
+                for(auto& item:next.items)if(!item.room.empty()&&(item.flags&2))
+                    return skipRest("房间内有稀有家具，保留原布局");
+                return skipRest("家具布局无法核实");
+            }
             if(!pf::safeAfter(actual,work.plan.finalRows,s,world,run.live))
                 return skipRest("新布局无法满足已锁定的分房方案");
-            work.ready=true;
+            work.ready=true;run.flow.progress(now);
             Log("MK_PF mode="+work.plan.mode+" before="+std::to_string(work.plan.before)+
                 " upper="+std::to_string(work.plan.upper)+" after="+std::to_string(work.plan.after)+
                 " steps="+std::to_string(work.plan.steps.size()));
@@ -45,7 +51,7 @@
                 work.accepted();run.retriedDecor=false;
                 // A whole-house plan may span hundreds of UI ticks. Only a
                 // verified move renews the idle timeout, never waiting/retry.
-                run.expires=now+120000;
+                run.flow.progress(now);
             }else if(action==f::Action::Retry)run.retriedDecor=true;
             else return stop("家具未按计划到位，剩余操作已取消，请检查房间和抽屉");
             run.checkFurniture=false;f::phase=f::Idle;

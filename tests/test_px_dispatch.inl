@@ -59,6 +59,7 @@ void testDispatch(RoomSnapshot base,Profiles plain,World w,Options cfg){
             ++loans;
         }else{
             CHECK(today.team.empty()&&today.borrowed.empty()&&!mkAfter.issue.empty());
+            CHECK(mkAfter.issue.find("低亲缘合格全 7")!=std::string::npos);
             // The only nominated parents form the sole low-kin full pair.
             LoanGuard guard(s,g,w,direct,trait>=2);
             CHECK(phase==2&&guard.lowPairs.size()==1&&plannedPairs(direct).size()==1);

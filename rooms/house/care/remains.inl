@@ -49,7 +49,15 @@ bool mkCheckRemains(){
     if(!ok)controller.pause(message);
     else {
 #ifdef MK_PLAYER
+#ifdef MK_PX_LIVE
+        if(clickRun.mode){
+            clickRun.flow.progress(GetTickCount64());clickRun.flow.stage=MKStage::Guests;
+            ++clickRun.cleared;
+        }
+        g_last_poll=0;
+#else
         ++clickRun.cleared;g_last_poll=0;
+#endif
 #endif
         controller.note=message;
     }

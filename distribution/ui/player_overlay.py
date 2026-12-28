@@ -77,6 +77,7 @@ bool ReadNarrowString(""")
             files.append(rooms / "player/player_px_flow.inl")
             files.append(rooms / "player/player_px_dispatch.hpp")
             files.append(rooms / "player/player_pf_apply.inl")
+            files.append(rooms / "player/player_status.hpp")
         glyphs = "".join(path.read_text("utf8") for path in files)
         once('g_font_glyphs.AddBasicLatin();','g_font_glyphs.AddBasicLatin();g_font_glyphs.AddText("'+
              ''.join(sorted(set(re.findall('[一-鿿]', glyphs))))+'");')

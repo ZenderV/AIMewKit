@@ -46,7 +46,12 @@ bool mkPlayerReady(bool open){
 #ifdef MK_PX_LIVE
     if(r.mode==PlayerClick::Arrange)mkLastRooms={};
 #endif
-    r.starting=false;r.result.clear();r.expires=GetTickCount64()+120000;
+    r.starting=false;r.result.clear();
+#ifdef MK_PX_LIVE
+    r.flow.begin(r.mode==PlayerClick::Box,GetTickCount64());
+#else
+    r.expires=GetTickCount64()+120000;
+#endif
     controller.updated=controller.stableSince=0;controller.note.clear();
     g_last_poll=0;
     Log("MK_PLAYER start day="+std::to_string(s.game_day)+" action="+(r.mode==PlayerClick::Box?"box":"arrange")+
@@ -94,10 +99,19 @@ void mkCycle(bool open){
     }
 #ifdef MK_PLAYER
     if(clickRun.starting&&!mkPlayerReady(open))return;
+#ifdef MK_PX_LIVE
+    using mewkit::workflow::Timeout;
+    auto elapsed=clickRun.flow.timeout(GetTickCount64(),clickRun.waiting&&!clickRun.inspectPending,delivery.pending);
+    if(clickRun.mode&&(!clickRun.current(s)||open||elapsed!=Timeout::None||
+        (!watchError.empty()&&!delivery.pending))){
+        clickRun.end(open?"已打开面板，本次操作停止":!clickRun.current(s)?"家园或存档已切换，本次操作停止":
+            !watchError.empty()?watchError:mewkit::workflow::timeoutText(elapsed));
+#else
     if(clickRun.mode&&(!clickRun.current(s)||open||GetTickCount64()>clickRun.expires||
         (!watchError.empty()&&!delivery.pending))){
         clickRun.end(open?"已打开面板，本次操作停止":!clickRun.current(s)?"家园或存档已切换，本次操作停止":
             !watchError.empty()?watchError:"等待游戏处理超时，本次操作停止");
+#endif
         if(mk.running)mkStop=true;
     }
     ctl.rooms=ctl.admit=clickRun.mode==PlayerClick::Arrange;
@@ -122,6 +136,9 @@ void mkCycle(bool open){
     if(wasSending&&!delivery.pending){
 #ifdef MK_PX_LIVE
         clickRun.live.afterDelivery();mkLastRooms={};
+        if(!clickRun.mode)return;
+        clickRun.flow.progress(GetTickCount64());
+        clickRun.flow.stage=MKStage::Breed;
 #endif
         if(wasDiscard)++clickRun.discarded;else ++clickRun.given;
         ctl.updated=ctl.stableSince=0;g_last_poll=0;
@@ -158,6 +175,10 @@ void mkCycle(bool open){
             ctl.pause("清便中断，未继续布置");return;
         }
         clickRun.cleaning=false;clickRun.cleaned=true;
+#ifdef MK_PX_LIVE
+        clickRun.flow.waste=std::max(0,cleaner.total.load()-clickRun.cleanStart);
+        clickRun.flow.progress(now);clickRun.flow.stage=MKStage::Guests;
+#endif
         Log("MK_PLAYER cleaned="+std::to_string(cleaner.total.load()-clickRun.cleanStart));
         ctl.updated=now;ctl.stableSince=0;g_last_poll=0;return;
     }
@@ -198,11 +219,19 @@ void mkCycle(bool open){
        !world.resources||s.game_day<0){
         ctl.note="等待资料和房间检查";ctl.stableSince=0;
 #ifdef MK_PLAYER
+#ifdef MK_PX_LIVE
+        if(clickRun.mode&&!clickRun.flow.missing(now))return;
+#else
         if(clickRun.mode&&now+110000<clickRun.expires) return;
+#endif
         if(clickRun.mode)ctl.pause("房间、守家或猫咪资料不完整，请稍后重试");
 #endif
         return;
     }
+#ifdef MK_PX_LIVE
+    clickRun.flow.missingSince=0;
+    if(mkStudy.ready())clickRun.flow.goal=mewkit::workflow::target(mkStudy);
+#endif
     auto key=mkFingerprint();
     bool handover=mkDefenseSwitch();
     if(handover)key+="/returned-defense";
@@ -234,6 +263,9 @@ void mkCycle(bool open){
     if(today.remains){
         if(clickRun.mode!=PlayerClick::Arrange){done("请先点一键布置处理遗体，再选猫出征");return;}
         if(clickRun.approved){done("名单发生变化，已取消投送，请重新布置");return;}
+#ifdef MK_PX_LIVE
+        clickRun.flow.stage=MKStage::Remains;
+#endif
         if(mkClearRemains(now))return;
         done("遗体已锁定或无法核实，请手动检查后再布置");return;
     }
@@ -267,6 +299,9 @@ void mkCycle(bool open){
             done("投送条件已变，未投送");return;
         }
         if(!clickRun.guestsDone){
+#ifdef MK_PX_LIVE
+            clickRun.flow.stage=MKStage::Guests;
+#endif
             clickRun.unplaced=std::count_if(s.cats.begin(),s.cats.end(),[](const auto& c){
                 return c.active&&!c.record_only&&c.location_key.empty();
             });
@@ -280,6 +315,7 @@ void mkCycle(bool open){
             clickRun.guestsDone=true;
             if(clickRun.unplaced)Log("MK_PLAYER outside unverified or no entry="+std::to_string(clickRun.unplaced));
 #ifdef MK_PX_LIVE
+            clickRun.flow.stage=MKStage::Breed;
             // Preparation used the temporary admission plan. Start over on
             // the real residents even when no visitor needed a native move.
             ctl.updated=ctl.stableSince=0;g_last_poll=0;return;
@@ -294,16 +330,24 @@ void mkCycle(bool open){
             mkLastRooms=clickRun.live;
             mkLastRooms.boxKey=mewkit::px::dispatchKey(s,profiles,world);
         }
-        if(!clickRun.placed&&today.pure&&today.safe&&today.shifts)work=MKBatch::Rooms;
+        clickRun.flow.stage=MKStage::Surplus;
 #else
         if(mkArrangeFurniture(now))return;
-        else if(!clickRun.placed&&today.pure&&today.safe&&today.shifts)work=MKBatch::Rooms;
 #endif
+        if(!clickRun.placed&&today.pure&&today.safe&&today.shifts)work=MKBatch::Rooms;
         else if(today.pure&&mkSurplus(now))return;
         else if(!today.pure||!today.safe||world.food<today.housed){
             done(mewkit::playerObstacle(today,world)+" "+mewkit::playerStage(today,preferences));return;
         }
+#ifdef MK_PX_LIVE
+        else {
+            clickRun.flow.complete=true;
+            done("布置完成 · "+clickRun.flow.goal+" · 在家 "+std::to_string(today.housed)+" 只");
+            return;
+        }
+#else
         else {done("布置完成 · "+mewkit::playerStage(today,preferences));return;}
+#endif
     }else return;
     if(!mkPrepare(work)||!mkBegin(true)){
         mk.plans.clear();mk.autoSources.clear();proposal=MKBatch::None;

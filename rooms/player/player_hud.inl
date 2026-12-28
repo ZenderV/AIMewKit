@@ -123,6 +123,9 @@ void playerHud(){
         if(button(confirm.c_str(),190)&&ready&&clickRun.waiting){
             Log(std::string(discard?"MK_PLAYER approveDiscard day=":give?"MK_PLAYER approveGive day=":"MK_PLAYER approve day=")+std::to_string(s.game_day)+" count="+std::to_string(today.team.size())+" borrowed="+std::to_string(today.borrowed.size()));
             clickRun.waiting=false;clickRun.approved=true;
+#ifdef MK_PX_LIVE
+            clickRun.flow.progress(GetTickCount64());
+#endif
             controller.updated=controller.stableSince=0;g_last_poll=0;
         }
         ImGui::EndDisabled();
@@ -145,12 +148,23 @@ void playerHud(){
     }
     ImGui::PopStyleColor(5);ImGui::PopStyleVar(4);
     if(g_open){g_mouse.ClearHud();return;}
+#ifdef MK_PX_LIVE
+    bool sameScene=clickRun.db==s.cat_database&&clickRun.scene==s.scene&&clickRun.generation==s.generation&&
+        clickRun.menu==mewkit::clean::menuGeneration&&clickRun.day==s.game_day&&
+        (clickRun.slot.empty()||clickRun.slot==slotName);
+    if(clickRun.mode||(GetTickCount64()<clickRun.show&&sameScene)){
+#else
     if(clickRun.mode||GetTickCount64()<clickRun.show){
+#endif
         ImGui::SetNextWindowPos({size.x*.5f,top+8.15f*unit},ImGuiCond_Always,{.5f,.5f});
         ImGui::SetNextWindowBgAlpha(.95f);
         ImGui::Begin("##playerStatus",nullptr,flags|ImGuiWindowFlags_NoInputs);
         ImGui::SetWindowFontScale(scale*.91f);
         ImGui::PushTextWrapPos(std::min(size.x*.8f,620*scale));
+#ifdef MK_PX_LIVE
+        auto message=mewkit::workflow::status(clickRun,delivery.pending,
+            clickRun.waiting&&clickRun.inspectId&&clickRun.inspecting(clickRun.inspectId),preferences.confirmGive);
+#else
         std::string message=clickRun.starting?clickRun.result:clickRun.inspectPending?"正在打开待投送猫咪的面板":
             clickRun.waiting&&clickRun.inspectId&&!clickRun.inspecting(clickRun.inspectId)?"请重新选中待投送的猫，或点否取消":
             mkRemains.id?"正在处理遗体，请等待游戏确认":clickRun.waiting?(clickRun.mode==PlayerClick::Arrange?"等待确认，尚未投送":"等待确认，尚未入箱"):clickRun.mode?(delivery.pending?"正在核对投送，请完成游戏对话":
@@ -159,6 +173,7 @@ void playerHud(){
             !clickRun.cleaned?"正在清理所有房间的便便":
             !clickRun.guestsDone?"正在核对今日来猫和可入住房间":
             preferences.furnish&&!clickRun.furnished?"正在规划房间和摆放家具，已调整 "+std::to_string(clickRun.moved.size())+" 件":preferences.confirmGive?"正在布置，投送前会逐只询问":"正在布置，富余猫会永久送给 NPC，请勿结束今天"):clickRun.result;
+#endif
         ImGui::TextUnformatted(message.c_str());ImGui::PopTextWrapPos();ImGui::End();
     }
 }

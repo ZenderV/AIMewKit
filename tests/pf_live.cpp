@@ -8,6 +8,7 @@
 #include <cmath>
 #include <vector>
 #include "player_pf.hpp"
+#include "player_status.hpp"
 using namespace mewkit;
 namespace f=mewkit::furniture;
 using Solver=const char*(*)(const char*);
@@ -26,6 +27,7 @@ f::Item item(Id id,std::string key){
     f::Item i;i.id=id;i.key=key;i.record=id+1000;return i;
 }
 
+size_t longest=0,wholePlans=0,longPlans=0;
 size_t replay(const std::string& input,const std::string& response){
     auto home=puref::parse(input.c_str());
     f::Job job;std::set<Id> added;Id id=0;RoomSnapshot s;
@@ -55,7 +57,14 @@ size_t replay(const std::string& input,const std::string& response){
     CHECK(fits(job));
     pf::Run run;run.ready=true;run.expected.rows=pf::index(job);
     run.plan=pf::preflight(input,response,job,added);
+    workflow::Run flow;workflow::Tick clock=1;
+    flow.begin(false,clock);flow.planned();
+    longest=std::max(longest,run.plan.steps.size());
+    wholePlans+=run.plan.whole;
+    longPlans+=run.plan.steps.size()>100;
     while(!run.complete()){
+        clock+=2000;
+        CHECK(flow.timeout(clock,false,false)==workflow::Timeout::None);
         job.cells.clear();job.grid=0;job.room.clear();
         run.prepare(job,s);
         auto next=job;
@@ -68,7 +77,7 @@ size_t replay(const std::string& input,const std::string& response){
         std::reverse(next.items.begin(),next.items.end());
         CHECK(f::reconcile(job,next)==f::Outcome::Placed);
         CHECK(fits(next));
-        job=std::move(next);run.accepted();
+        job=std::move(next);run.accepted();flow.progress(clock);
         CHECK(pf::same(pf::index(job),run.expected.rows));
     }
     CHECK(pf::same(pf::index(job),run.plan.finalRows));
@@ -81,9 +90,10 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
     struct {
         px::LivePlan live;
         pf::Run pf;
+        workflow::Run flow;
         bool checkFurniture=false,retriedDecor=false,furnished=false;
         std::set<Id> moved;
-        Id scanSince=0,expires=0;
+        Id scanSince=0;
         bool current(const RoomSnapshot& s)const{return s.valid;}
     } run;
     struct {bool paused(){return false;}} mkDate;
@@ -102,7 +112,7 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
     auto tick=[&](f::Job next)->bool{
 #include "player_pf_apply.inl"
     };
-    CHECK(tick(scan)&&run.pf.started());
+    CHECK(tick(scan)&&run.pf.started()&&run.flow.solveUntil==now+30000);
     while(pf::worker.busy())Sleep(1);
     auto changed=scan;changed.items.front().flags=2;
     CHECK(tick(changed)&&stopped&&!run.checkFurniture&&!std::filesystem::exists(path));
@@ -110,8 +120,9 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
     CHECK(tick(scan));
     while(pf::worker.busy())Sleep(1);
     CHECK(tick(scan)&&!stopped&&run.checkFurniture&&f::phase==f::Queued);
+    auto beforeRetry=run.flow.deadline;now+=1000;
     f::phase=f::Rejected;f::error=12;
-    CHECK(tick(scan)&&run.retriedDecor&&!run.expires&&f::phase==f::Queued&&f::error==0);
+    CHECK(tick(scan)&&run.retriedDecor&&run.flow.deadline==beforeRetry&&f::phase==f::Queued&&f::error==0);
     while(!run.furnished){
         CHECK(!stopped&&f::phase==f::Queued&&run.checkFurniture&&!std::filesystem::exists(path));
         const auto& j=f::job;
@@ -122,7 +133,7 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
         std::reverse(scan.items.begin(),scan.items.end());
         f::phase=f::Applied;now+=1000;
         bool pending=tick(scan);
-        CHECK(!stopped&&pending==!run.furnished&&run.expires==now+120000);
+        CHECK(!stopped&&pending==!run.furnished&&run.flow.deadline==now+120000);
     }
     CHECK(!run.moved.empty()&&run.pf.complete()&&std::filesystem::exists(path));
     run.pf={};run.furnished=false;
@@ -133,7 +144,7 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
 
 // Run the actual player adapters in sequence, replacing only observations and
 // the native action queue. The donor is removed only after a simulated receipt.
-void workflow(){
+void integratedHouse(){
     RoomSnapshot s;Profiles g;World w;Options cfg;
     s.scene=10;s.valid=s.in_house=true;s.cat_database=1;s.game_day=41;
     w.slot="steamcampaign02-"+std::string(16,'e');w.box="box:0";
@@ -272,6 +283,7 @@ void fixture(){
     CHECK(!special.catalog.back().mobile());
     std::cout<<"player PF2, inventory, replay, coordinate mapping, conflict and lock tests passed\n";
 }
+#include "test_player_workflow.inl"
 int main(int argc,char** argv){
     try{
         if(argc==2){
@@ -280,11 +292,11 @@ int main(int argc,char** argv){
                 try{steps+=replay(file(std::to_string(j)+".in"),file(std::to_string(j)+".out"));}
                 catch(...){std::cerr<<"sample "<<j<<"\n";throw;}
             }
-            std::cout<<"archive replay "<<n<<" households "<<steps<<" verified moves\n";
+            std::cout<<"archive replay "<<n<<" households "<<steps<<" verified moves, whole="<<wholePlans<<" over100="<<longPlans<<" longest="<<longest<<"\n";
             return 0;
         }
         auto dll=LoadLibraryW(L".\\puref.dll");CHECK(dll);
         solver=reinterpret_cast<Solver>(GetProcAddress(dll,"aimewkit_puref"));CHECK(solver);
-        fixture();workflow();return 0;
+        fixture();integratedHouse();uiTest::run();return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }

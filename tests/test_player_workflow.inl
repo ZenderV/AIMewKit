@@ -1,0 +1,243 @@
+// Stand-ins only for host dependencies. The generated includes come from the
+// same click state, ready checks, player cycle and batch setup as the DLL.
+#include "cleaning.hpp"
+namespace roomcats {
+bool HasPendingCatMove(){return false;}
+std::vector<MoveChoice> CatMoveChoices(const RoomSnapshot& s,std::uint64_t){
+    std::vector<MoveChoice> result;
+    for(auto& place:s.locations)result.push_back({place,true,false,{}});
+    return result;
+}
+}
+namespace mewkit::overnight {
+struct {
+    bool held=false,mutationProbe=false;
+    bool awaitingReview(int)const{return false;}
+    bool finished()const{return false;}
+} run;
+}
+namespace uiTest {
+using MKId=Id;
+using MKStats=World;
+using MKPlan=Today;
+using workflow::Timeout;
+ULONGLONG tickNow=10,g_last_poll=0;
+#define GetTickCount64() tickNow
+#define MK_PANEL_TEST
+RoomSnapshot g_snapshot;
+Options preferences;
+Profiles profiles;
+World world;
+Today today;
+BoxForecast mkAfter;
+px::PlayerStudy mkStudy;
+Id profileDb=1;
+unsigned profileMenu=1;
+std::string slotName,watchError,mkPendingGuests;
+bool mkPrefsValid=true,mkReview=false,mkStop=false;
+int mkPage=0;
+struct {bool preparing=false;} mkOriginCard;
+struct {bool failed=false;int latest=0;std::string slot;bool paused(){return false;}} mkDate;
+struct {std::set<std::string> goals;} watch;
+void Log(const std::string&){}
+bool mkLiveOnly(){return false;}
+void MKSave(){}
+#include "fixture_click.inl"
+enum class MKBatch {None,Team,Admit,Rooms};
+MKBatch executing=MKBatch::None,proposal=MKBatch::None;
+Roster mk;
+std::map<Id,std::string> expected;
+std::map<std::string,Capacity> predicted;
+struct {
+    bool rooms=false,team=false,admit=false;
+    std::string slot,note,fingerprint;
+    Id owner=1;unsigned generation=1;
+    ULONGLONG updated=0,stableSince=0;
+    void pause(const std::string& why){clickRun.end(why);}
+} controller;
+struct {Id id=0;} mkRemains;
+struct {
+    bool armed=false,pending=false,interrupted=false;
+    std::string note;
+    struct {struct {int npc=0;} offer;} receipt;
+    void stop(const std::string&){armed=false;}
+} delivery;
+#include "player_px_flow.inl"
+#include "fixture_ready.inl"
+#include "fixture_batch.inl"
+bool mkDefenseSwitch(){return false;}
+std::string mkTeam(const std::vector<Id>& ids){return std::to_string(ids.size());}
+std::string mkFingerprint(){return clickRun.live.proof();}
+bool mkCheckRemains(){return true;}
+bool mkClearRemains(ULONGLONG){return false;}
+bool mkSurplus(ULONGLONG){return false;}
+bool acknowledge=false;
+void mkDeliveryCheck(){if(acknowledge)delivery.pending=false;}
+void mkUpdate(bool){
+    if(mkUsesLivePlan())mkLiveUpdate();
+    else {today={};today.complete=true;}
+}
+bool mkArrangeFurniture(ULONGLONG){
+    if(preferences.furnish&&!clickRun.furnished)clickRun.furnished=true;
+    return false; // Actual solver, scans and per-step receipts tested in click().
+}
+bool mkPrepare(MKBatch kind){
+    if(!mkBuild(kind,mk,g_snapshot,world,today))return false;
+    proposal=kind;return true;
+}
+bool mkBegin(bool){
+    executing=proposal;auto sources=mk.autoSources;
+    CHECK(mk.start(g_snapshot));
+#include "fixture_setup.inl"
+    return true;
+}
+void tick(bool open=false){
+    tickNow+=1000;
+    auto& ctl=controller;auto& s=g_snapshot;
+#include "fixture_cycle.inl"
+}
+#undef MK_PANEL_TEST
+#undef GetTickCount64
+
+void observe(){
+    mkStudy.slot=slotName;mkStudy.menu=profileMenu;mkStudy.owner=profileDb;
+    mkStudy.status=px::Observation::Ready;mkStudy.facts={};
+    CHECK(px::rosterFacts(g_snapshot,profiles,[](Id,std::array<Id,2>&){return false;},mkStudy.facts));
+    px::advanceRecord(mkStudy.record,mkStudy.facts,g_snapshot.game_day);
+}
+void reset(int rooms,int phase){
+    clickRun={};mkLastRooms={};mkStudy={};mk={};world={};profiles.clear();
+    preferences={};preferences.minRoster=0;preferences.allowBorrow=false;
+    controller={};mkDate={};delivery={};acknowledge=false;
+    clean::state.reset();clean::state.bind(profileDb);clean::menuGeneration=profileMenu;
+    g_snapshot={};auto& s=g_snapshot;
+    s.valid=s.in_house=true;s.game_day=41;s.cat_database=profileDb;s.scene=10;
+    slotName=mkDate.slot=controller.slot=world.slot="steamcampaign01-"+std::string(16,'d');
+    world.food=99;world.effects=world.resources=world.defenseKnown=true;world.box="box:0";
+    const char* names[]={"Floor1_Large","Attic","Floor1_Small","Floor2_Large","Floor2_Small"};
+    for(int i=0;i<rooms;++i){
+        CatLocation loc;loc.kind=LocationKind::Room;loc.component=i+1;
+        loc.key=std::string("room:")+names[i];s.locations.push_back(loc);
+        auto& cap=world.rooms[loc.key];cap.sum.comfort=4;cap.sum.stim=i*7;
+    }
+    CatLocation box;box.key=world.box;box.kind=LocationKind::Box;box.component=99;s.locations.push_back(box);
+    for(int i=0;i<8;++i){
+        Cat c;c.id=i+1;c.component=100+c.id;c.location_key=s.locations[i/4].key;c.location=1+i/4;
+        c.active=c.details.valid=c.parents.valid=true;c.details.age=4;c.details.sex=i%2;
+        c.details.inbreeding=0;c.details.genetic.fill(i<phase?7:6);c.details.real.fill(6);
+        auto& v=profiles[c.id];v.complete=v.gearKnown=true;v.seed=300+c.id;
+        v.libido=v.fertility=1;v.preferenceSex=2;v.mateCharm=6;
+        if(phase==3&&i==0)v.keys.insert(px::twin);
+        world.family[c.id]={};world.canBox.insert(c.id);world.aura[c.id]={};
+        ++world.rooms.at(c.location_key).count;s.cats.push_back(c);
+    }
+    mk.observe(s);mkStudy.record.twins=phase==3;observe();
+}
+void start(bool box){
+    clickRun={};auto& r=clickRun;
+    r.mode=box?PlayerClick::Box:PlayerClick::Arrange;r.starting=true;
+    r.slot=slotName;r.db=profileDb;r.scene=g_snapshot.scene;r.generation=g_snapshot.generation;
+    r.menu=profileMenu;r.day=g_snapshot.game_day;r.expires=tickNow+6000;
+    CHECK(mkPlayerReady(false));
+}
+std::string message(){return workflow::status(clickRun,delivery.pending,false,preferences.confirmGive);}
+void run();
+}
+
+namespace uiTest {
+void finish(){
+    CHECK(mk.running);
+    // Simulate the native destination reads, then use the real finish branch.
+    for(const auto& [id,step]:mk.plans){
+        for(auto& c:g_snapshot.cats)if(c.id==id){
+            c.location_key=step.target;c.location=findPlace(g_snapshot,step.target)->component;
+        }
+        mk.history.push_back(step);
+        clickRun.flow.moved(mk.history.size(),tickNow);
+        CHECK(message().find(std::to_string(mk.history.size())+" / "+std::to_string(mk.total))!=std::string::npos);
+    }
+    bool ok=true;
+    mk.plans.clear();mk.running=false;
+    world.rooms=predicted;observe();
+    controller.note="已核对，请手动出发";
+#include "fixture_finish.inl"
+}
+void run(){
+    using namespace workflow;
+    int arranged=0,boxes=0,shortages=0;
+    int sent[4]={},absent[4]={};
+    for(int rooms=2;rooms<=5;rooms++)for(int phase=0;phase<4;phase++)
+    for(int n=1;n<=4;++n)for(int furniture=0;furniture<2;furniture++)for(int confirm=0;confirm<2;confirm++){
+        reset(rooms,phase);
+        preferences.pureParty=n;preferences.furnish=furniture;preferences.confirmGive=confirm;
+        start(false);tick();CHECK(clickRun.cleaning&&clean::state.once);
+        clean::state.total+=3;clean::state.completed++;clean::state.once=false;
+        for(int j=0;j<20&&clickRun.mode;++j){
+            tick();
+            if(mk.running){CHECK(executing==MKBatch::Rooms);finish();}
+        }
+        if(!clickRun.flow.complete)std::cerr<<"arrange "<<rooms<<" "<<phase<<" "<<clickRun.result<<"\n";
+        CHECK(!clickRun.mode&&clickRun.flow.complete&&clickRun.furnished==bool(furniture));
+        CHECK(mkRecent.visible(slotName,profileDb,profileMenu)&&mkRecent.text.find("清便 3")!=std::string::npos);
+        CHECK(!mkRecent.visible("other",profileDb,profileMenu)&&!mkRecent.visible(slotName,2,profileMenu));
+        CHECK(!mkRecent.visible(slotName,profileDb,2));
+        ++arranged;
+        const auto expectedTeam=mkLastRooms.fixed.team;
+        CHECK(mkLastRooms.pinned);
+        start(true);
+        for(int j=0;j<12&&clickRun.mode;++j){
+            tick();
+            if(clickRun.waiting){
+                tickNow+=300000;tick();CHECK(clickRun.waiting&&clickRun.mode);
+                clickRun.waiting=false;clickRun.approved=true;clickRun.flow.progress(tickNow);
+            }
+            if(mk.running){CHECK(executing==MKBatch::Team&&today.team==expectedTeam);finish();}
+        }
+        CHECK(!clickRun.mode&&clickRun.flow.complete==(expectedTeam.size()==n));
+        if(clickRun.flow.complete){
+            CHECK(clickRun.flow.boxed==preferences.pureParty&&clickRun.result.find("已入箱")!=std::string::npos);
+            ++boxes;++sent[rooms-2];
+        }else{
+            CHECK(!clickRun.flow.boxed&&clickRun.result.find("可安全出征")!=std::string::npos);
+            ++shortages;++absent[rooms-2];
+        }
+    }
+    std::cout<<"K: "<<arranged<<" arrangements, "<<boxes<<" boxed, "<<shortages<<" declined\n";
+    CHECK(arranged==256&&boxes+shortages==256);
+    for(int i=0;i<4;i++)std::cout<<"rooms="<<i+2<<" full="<<sent[i]<<" protected="<<absent[i]<<"\n";
+    Run time;time.begin(false,1);time.planning(10);time.planning(30000);
+    CHECK(time.timeout(30009,false,false)==Timeout::None&&time.timeout(30010,false,false)==Timeout::Solver);
+    time.planned();time.progress(40000);
+    CHECK(time.timeout(200000,true,false)==Timeout::None&&time.timeout(200000,false,true)==Timeout::None);
+    CHECK(time.timeout(160000,false,false)==Timeout::Idle);
+    CHECK(!time.missing(10)&&!time.missing(10009)&&time.missing(10010));
+    time.batch(Stage::Rooms,3);time.moved(1,30);time.moved(1,40);time.moved(4,50);
+    CHECK(time.shifted==1&&time.deadline==120030);
+    time.batch(Stage::Guests,2);time.moved(2,60);CHECK(time.admitted==2);
+    reset(2,0);start(false);
+    clickRun.flow.planning(tickNow);tickNow+=30001;tick();
+    CHECK(!clickRun.mode&&message().find("规划超时")!=std::string::npos);
+    start(false);clickRun.waiting=true;clickRun.inspectId=3;clickRun.proof="old";clickRun.discard=true;
+    tickNow+=300000;tick();CHECK(clickRun.waiting);
+    clickRun.end("已取消");CHECK(!clickRun.waiting&&!clickRun.approved&&clickRun.proof.empty());
+    start(false);CHECK(!clickRun.discard&&!clickRun.pf.started()&&clickRun.flow.stage==Stage::Clean);
+    tick();CHECK(clean::state.once);tick(true);CHECK(!clickRun.mode&&!clean::state.once);
+    start(false);clickRun.flow.planned();clickRun.pf.ready=true;clickRun.pf.plan.whole=true;
+    clickRun.pf.plan.steps.resize(295);clickRun.pf.cursor=43;clickRun.moved.insert(1);
+    CHECK(message().find("全屋重排家具 · 43 / 295")!=std::string::npos);
+    clickRun.end("停止");CHECK(message().find("43 / 295")!=std::string::npos);
+    start(false);CHECK(!clickRun.pf.ready&&!clickRun.pf.cursor&&clickRun.moved.empty());
+    clickRun.flow.skip("保留原布局");clickRun.end("完成");CHECK(message().find("保留原布局")!=std::string::npos);
+    start(false);delivery.pending=true;tickNow+=150000;tick();CHECK(clickRun.mode&&delivery.pending);
+    acknowledge=true;tick();CHECK(clickRun.given==1&&!delivery.pending);
+    tick();CHECK(clickRun.given==1);
+    delivery.interrupted=true;delivery.note="未确认";tick();CHECK(!clickRun.mode&&clickRun.given==1);
+    start(false);++g_snapshot.game_day;tick();CHECK(!clickRun.mode);
+    reset(2,3);start(false);++clean::menuGeneration;tick();CHECK(!clickRun.mode);
+    Today team;team.team={1,2,3};profiles[3].keys.insert("M/head/700");
+    auto quality=teamQuality(g_snapshot,profiles,team);
+    CHECK(quality.find("双头 1")!=std::string::npos&&quality.find("其他高质量全 7 1")!=std::string::npos);
+    CHECK(quality.find("其余队员 1")!=std::string::npos);
+    std::cout<<"L: timeouts, consent, cancellation, fresh click, receipts, slot isolation and quality OK\n";
+}
+}

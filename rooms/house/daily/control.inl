@@ -55,11 +55,16 @@ struct MKRoomCheck {
     }
 };
 #ifdef MK_PLAYER
+#ifdef MK_PX_LIVE
+mewkit::workflow::Recent mkRecent;
+using MKStage=mewkit::workflow::Stage;
+#endif
 struct PlayerClick {
 #ifdef MK_PX_LIVE
 #ifdef MK_PF_LIVE
     mewkit::pf::Run pf;
 #endif
+    mewkit::workflow::Run flow;
     mewkit::px::LivePlan live;
     mewkit::px::LiveStatus liveStatus=mewkit::px::LiveStatus::Waiting;
     ULONGLONG liveWait=0;
@@ -93,6 +98,11 @@ struct PlayerClick {
     void end(const std::string& msg){
         if(!starting)mewkit::furniture::cancel();
         starting=false;search={};
+#ifdef MK_PX_LIVE
+        result=mewkit::workflow::summary(*this,msg);
+        if(!slot.empty()&&current(g_snapshot))
+            mkRecent={slot,result,db,menu,day};
+#else
         result=msg;
 
         if(cleared)result+=" · 处理遗体 "+std::to_string(cleared)+" 只";
@@ -103,6 +113,7 @@ struct PlayerClick {
         if(!moved.empty())result+=" · 已调整家具 "+std::to_string(moved.size())+" 件";
         if(omitDecor)result+=" · 已跳过剩余家具";
         else if(!skipped.empty())result+=" · 跳过家具 "+std::to_string(skipped.size())+" 件";
+#endif
         Log("MK_PLAYER end "+result);
         show=GetTickCount64()+8000;mode=Idle;
         if(cleaning&&mewkit::clean::state.owner==db)mewkit::clean::state.once=false;

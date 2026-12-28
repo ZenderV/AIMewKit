@@ -4,13 +4,13 @@
 
 **Windows x64 · Steam Build 27561992 · 玩家版 v0.1.11**
 
-[安装与卸载](distribution/installer/安装说明.txt) · [玩家手册](docs/PLAYER.md) · [构建与测试](docs/BUILD.md) · [MIT 许可证](LICENSE)
+[安装与卸载](distribution/installer/安装说明.txt) · [手动安装与卸载](distribution/installer/手动安装指南.txt) · [玩家手册](docs/PLAYER.md) · [构建与测试](docs/BUILD.md) · [MIT 许可证](LICENSE)
 
 ## 第一次使用
 
 1. **先备份存档。** 核对 Steam 构建号，正常启动过一次游戏后完全退出。其他构建尚未验证。
-2. 准备玩家安装包 `MewKit-v0.1.11.zip`，解压到游戏目录外，保留 `files` 文件夹。GitHub 的 **Code → Download ZIP** 只包含源码。安装包沿用 MewKit 文件名。
-3. 运行 `安装养猫助手.exe`，选择游戏目录中的 `Mewgenics.exe`。遇到加载器冲突时先停止安装，保留原来的文件和设置。
+2. 从 GitHub Releases 的 **Assets** 下载玩家包 `AIMewKit-v0.1.11.zip`，解压到游戏目录外，保留 `files` 文件夹。GitHub 的 **Code → Download ZIP** 只包含源码。
+3. **任选一种方式安装。** 运行 `安装养猫助手.exe`，选择游戏目录中的 `Mewgenics.exe`。若不想运行包里的 EXE，请按[手动安装指南](distribution/installer/手动安装指南.txt)用随包的离线网页生成侧栏，再复制文件。遇到加载器冲突请停止，不要覆盖其他 Mod。
 4. 从 Steam 启动游戏。进入家园，先打开「分房 / 锁猫」核对名单，再到「设置」确认留猫下限和投送选项。
 
 > **投送和丢弃活猫会永久移除它们。** 默认逐只确认活猫投送。关闭这个选项后，一键布置可以直接送走符合条件的猫。丢弃活猫仍需单独确认。卸载无法撤销已经保存的操作。
@@ -67,7 +67,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --test
 ~~~
 
-首次构建自动获取固定版本的依赖，只读取本机的 `Mewgenics.exe` 和 `resources.gpak`。输出 `releases/MewKit-v0.1.11.zip`。`--test` 会在临时目录执行安装与卸载，不启动游戏。详见[完整构建、离线重建与开发预览](docs/BUILD.md)。
+首次构建自动获取固定版本的依赖，只读取本机的 `Mewgenics.exe` 和 `resources.gpak`。输出 `releases/AIMewKit-v0.1.11.zip`。`--test` 会在临时目录执行安装与卸载，不启动游戏。详见[完整构建、离线重建与开发预览](docs/BUILD.md)。
 
 ## 问题反馈
 

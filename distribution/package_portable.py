@@ -15,7 +15,7 @@ root=base.parent
 from distribution.dev_game import GAME as game
 version='0.1.11'
 build=root/'build/beta-27561992'/('player-'+version)
-name='MewKit-v'+version
+name='AIMewKit-v'+version
 archive=Path(os.environ.get('AIMEWKIT_ARCHIVE',root/'releases'/(name+'.zip')))
 installer_src=base/'installer'
 exe=GAME_HASH
@@ -74,10 +74,24 @@ def assemble():
     payload={'安装说明.txt':doc(installer_src/'安装说明.txt'),installer.name:installer.read_bytes(),
              uninstaller.name:uninstaller.read_bytes(),'玩家说明.txt':doc(root/'docs/PLAYER.md')}
     payload.update({'files/'+k:v for k,v in files.items() if v})
+    # The hand installation path uses the very same delta, never a complete game SWF.
+    patch = dict(game=exe, base=BASE, expected=NEW, changes=[
+        dict(start=i, remove=sz, add=base64.b64encode(bytes.fromhex(data)).decode())
+        for i,sz,data in changes
+    ])
+    payload['手动安装指南.txt']=doc(installer_src/'手动安装指南.txt')
+    page=doc(installer_src/'生成侧栏.html')
+    assert page.count(b'@PATCH@')==1
+    payload['手动安装/生成侧栏.html']=page.replace(b'@PATCH@',json.dumps(patch).encode('ascii'))
+    payload['手动安装/文件清单.sha256']=''.join(
+        f'{sha(data) if data is not None else NEW}  {path}\r\n'
+        for path,data in sorted(files.items())
+    ).encode('ascii')
     with zipfile.ZipFile(archive,'x',zipfile.ZIP_DEFLATED) as z:
         for k,v in payload.items():z.writestr(name+'/'+k,v)
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None and len(z.namelist())==len(payload)
-    print(archive,archive.stat().st_size,sha(archive.read_bytes()))
+    checksum=sha(archive.read_bytes())
+    print(archive,archive.stat().st_size,checksum)
 
 if __name__=='__main__':assemble()

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生成家园侧栏 · AIMewKit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2e9;color:#1e3633;font:16px/1.7 "Microsoft YaHei",sans-serif}
+main{max-width:700px;margin:6vh auto;padding:0 22px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+header{font-size:14px}header b{letter-spacing:1px;font-size:20px}header span{color:#226452}
+section{background:#fffefa;border:1px solid #dcdcd0;border-radius:20px;padding:clamp(18px,5vw,38px);margin:20px 0}
+h1{font-size:28px;margin:0}p{margin:8px 0 22px}label{display:block;margin:18px 0;font-weight:bold}
+input{display:block;width:100%;margin-top:6px;font:inherit;border:1px solid #dcdcd0;border-radius:9px;background:white}
+input::file-selector-button{border:none;background:#e5eee8;color:#1e5346;padding:10px 14px;margin-right:12px;cursor:pointer}
+button,a{font:inherit;font-weight:bold;background:#1c5c50;color:white;border:0;padding:10px 22px;border-radius:10px;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.55}a{background:#f5c86b;color:#352a17}small,aside{display:block;font-size:14px;color:#435d57}code{overflow-wrap:anywhere}
+#status{display:block;margin-top:15px;font-size:15px}#status.error{color:#a53822}
+</style>
+<main>
+<header><b>AIMewKit</b><span>离线工具 · v0.1.11</span></header>
+<section>
+<h1>生成家园侧栏</h1>
+<p>从同一个游戏目录选择以下两个文件。网页只在本机读取并校验文件，不上传内容，不启动游戏。</p>
+<label>1　Mewgenics.exe<input id="exe" type="file"></label>
+<label>2　resources.gpak<input id="pack" type="file"></label>
+<p><small>仅支持 Windows Steam 构建 27561992。资源包只读取目录和家园侧栏。</small></p>
+<footer><button id="generate" type="button">校验并生成</button><a id="save" download="house.swf" hidden>保存 house.swf</a></footer>
+<output id="status" aria-live="polite"></output>
+</section>
+<aside>保存后，把文件放入解压目录下的 <code>files\mods\RoomCatList\swfs\</code>，再按《手动安装指南》复制到游戏目录。请勿分享生成的游戏资源。</aside>
+</main>
+<script type="application/json" id="patch">@PATCH@</script>
+<script>
+'use strict';
+const find = id => document.getElementById(id);
+const save = find('save'), statusLine = find('status'), button = find('generate');
+const exe = find('exe'), pack = find('pack');
+function reset() {
+    if (save.hasAttribute('href')) URL.revokeObjectURL(save.href);
+    save.removeAttribute('href');
+    save.hidden = true;
+    statusLine.textContent = '';
+    statusLine.className = '';
+}
+exe.onchange = pack.onchange = reset;
+
+async function digest(bytes) {
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return Array.from(hash, b => b.toString(16).padStart(2,'0')).join('');
+}
+
+async function readHouse(file) {
+    const view = new DataView(await file.slice(0, 4 * 1024 * 1024).arrayBuffer());
+    const decoder = new TextDecoder();
+    if (view.getUint32(0,true) !== 20015) throw Error('资源包版本不匹配。');
+    let cursor = 4, total = 0, offset = -1, length = 0;
+    for (let i=0; i<20015; i++) {
+        const n = view.getUint16(cursor,true);
+        cursor += 2;
+        const key = decoder.decode(new Uint8Array(view.buffer,cursor,n));
+        cursor += n;
+        const size = view.getUint32(cursor,true);
+        cursor += 4;
+        if (key === 'swfs/house.swf') {
+            if (offset !== -1) throw Error('家园资源重复。');
+            offset = total;
+            length = size;
+        }
+        total += size;
+    }
+    if (cursor+total !== file.size || length < 14 || length > 32000000) throw Error('资源包损坏或不完整。');
+    const data = file.slice(cursor+offset,cursor+offset+length);
+    const header = new Uint8Array(await data.slice(0,8).arrayBuffer());
+    if (header[0] !== 67) return new Uint8Array(await data.arrayBuffer());
+    header[0] = 70;
+    const reader = data.slice(8).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+    const parts = [header];
+    let size = 8;
+    while (true) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > 26168129) {
+            await reader.cancel();
+            throw Error('侧栏资源大小异常。');
+        }
+        parts.push(value);
+    }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+
+async function generate(game, archive) {
+    const patch = JSON.parse(find('patch').textContent);
+    if (game.size !== 22276608 || await digest(await game.arrayBuffer()) !== patch.game)
+        throw Error('游戏版本不匹配。请确认选择了构建 27561992 的 Mewgenics.exe。');
+    const source = await readHouse(archive);
+    if (await digest(source) !== patch.base) throw Error('原始侧栏校验失败，请通过 Steam 验证游戏文件。');
+    let pos = 0;
+    const parts = [];
+    for (const change of patch.changes) {
+        parts.push(source.subarray(pos,change.start),Uint8Array.from(atob(change.add),c => c.charCodeAt(0)));
+        pos = change.start + change.remove;
+    }
+    parts.push(source.subarray(pos));
+    const result = new Blob(parts,{type:'application/octet-stream'});
+    if (await digest(await result.arrayBuffer()) !== patch.expected) throw Error('生成结果校验失败，请重新下载完整安装包。');
+    return result;
+}
+
+button.onclick = async () => {
+    reset();
+    button.disabled = exe.disabled = pack.disabled = true;
+    try {
+        if (!exe.files.length || !pack.files.length) throw Error('请先选择两个游戏文件。');
+        if (!window.crypto?.subtle || !window.DecompressionStream) throw Error('请使用新版 Edge 或 Chrome。');
+        statusLine.textContent = '正在校验并生成…';
+        save.href = URL.createObjectURL(await generate(exe.files[0],pack.files[0]));
+        save.hidden = false;
+        statusLine.textContent = '校验通过。点击“保存 house.swf”，保留原文件名。';
+    } catch (err) {
+        statusLine.className = 'error';
+        statusLine.textContent = '未生成文件。' + err.message;
+    } finally {
+        button.disabled = exe.disabled = pack.disabled = false;
+    }
+};
+</script>
+</html>

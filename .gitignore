@@ -17,6 +17,8 @@
 !/distribution/installer/PlayerInstall.cs
 !/distribution/installer/PlayerUninstall.cs
 !/distribution/installer/安装说明.txt
+!/distribution/installer/手动安装指南.txt
+!/distribution/installer/生成侧栏.html
 !/pantry/pantry.c
 !/rooms/**/*.hpp
 !/rooms/**/*.inl

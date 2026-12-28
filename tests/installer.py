@@ -5,7 +5,58 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tempfile import TemporaryDirectory
 from distribution.dependencies import LOADER_DLL
 from distribution.package_portable import game,archive as player_zip,name,build,room,pantry,sidebar,NEW,sha
-import shutil,subprocess,zipfile,os
+import base64,json,shutil,subprocess,zipfile,os
+
+def manual_install(source, target, temp):
+    """Follow the manual guide with a separate copy of the new player's game files."""
+    manual = temp/'手动 游戏'
+    manual.mkdir()
+    for file in ('Mewgenics.exe','resources.gpak'):
+        try:
+            os.link(target/file,manual/file)
+        except OSError:
+            shutil.copyfile(target/file,manual/file)
+    guide = source/'手动安装'
+    page = (guide/'生成侧栏.html').read_text('utf-8-sig')
+    staged = source/'files'
+    assert not (staged/sidebar).exists()
+    instructions=(source/'手动安装指南.txt').read_text('utf-8-sig')
+    assert '生成侧栏.html' in instructions and '文件清单.sha256' in instructions
+    assert '.ps1' not in instructions and instructions.count('三、复制文件')==1
+    assert (source/'安装说明.txt').is_file()
+    from distribution.ui.prepare_sidebar import original
+    patch=json.loads(page.split('<script type="application/json" id="patch">')[1].split('</script>')[0])
+    assert sha((manual/'Mewgenics.exe').read_bytes())==patch['game']
+    raw=original(manual)
+    assert sha(raw)==patch['base']
+    pos=0
+    parts=[]
+    for change in patch['changes']:
+        parts.extend([raw[pos:change['start']],base64.b64decode(change['add'],validate=True)])
+        pos=change['start']+change['remove']
+    parts.append(raw[pos:])
+    result=b''.join(parts)
+    assert sha(result)==patch['expected']==NEW
+    (staged/sidebar).parent.mkdir()
+    (staged/sidebar).write_bytes(result)
+    manifest={}
+    for line in (guide/'文件清单.sha256').read_text('ascii').splitlines():
+        digest, file=line.split('  ',1)
+        assert file not in manifest and '..' not in Path(file).parts and not Path(file).anchor
+        manifest[file]=digest
+    assert len(manifest)==11 and manifest[sidebar]==NEW
+    assert {f.relative_to(staged).as_posix() for f in staged.rglob('*') if f.is_file()}==set(manifest)
+    assert {f.relative_to(target).as_posix() for f in target.rglob('*') if f.is_file()}==set(manifest)|{'Mewgenics.exe','resources.gpak'}
+    shutil.copytree(staged,manual,dirs_exist_ok=True)
+    for file,digest in manifest.items():
+        assert sha((manual/file).read_bytes())==digest==sha((target/file).read_bytes()),file
+    keep=manual/room/'player-settings.txt'
+    keep.write_text('保留',encoding='utf8')
+    for file in manifest:
+        (manual/file).unlink()
+    assert {p for p in manual.rglob('*') if p.is_file()}=={manual/'Mewgenics.exe',manual/'resources.gpak',keep}
+    print('Manual install matches all 11 automatic files. Manual removal passed.')
+
 
 with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
     path=Path(temp)
@@ -49,6 +100,7 @@ with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
     assert b'Logging=0' in (target/'chainloader.ini').read_bytes()
     for notice in ('AIMewKit','RoomCatList','Dear-ImGui','MewUI-API','Mewjector'):
         assert b'Permission is hereby granted' in (target/room/'licenses'/(notice+'.txt')).read_bytes()
+    manual_install(path/name,target,path)
     log=target/room/'MewKit-daily-1.log'
     log.write_text('保留','utf8')
     settings=target/room/('player014-steamcampaign02-' + format(123, '016x') + '.txt')

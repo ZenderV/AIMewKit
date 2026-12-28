@@ -1,0 +1,48 @@
+AIMewKit v0.1.11 手动安装与卸载
+Windows 64 位 · Steam 构建 27561992 · 适用于首次安装
+
+全程无需运行包里的安装或卸载 EXE。家园侧栏需要从你自己的游戏资源中生成。
+使用新版 Edge 或 Chrome 打开随包的离线网页即可，无需安装额外工具。
+开始游戏后，加载器和两个插件 DLL 仍会执行代码。如果不信任这些文件，先不要安装。
+
+一、先检查
+
+1. 备份存档。通过 Steam 正常启动一次游戏，保存并完全退出。确保 Windows 已安装简体中文字体（微软雅黑）。
+2. 在 Steam 库右键游戏 → 管理 → 浏览本地文件。记下同时包含 Mewgenics.exe 和 resources.gpak 的文件夹路径。下文称它为“游戏目录”。
+3. 如果游戏目录已有 version.dll、chainloader.ini、mods\RoomCatList 或 mods\MewKitPantry，请停在这里。先备份原文件、锁猫名单和设置，确认旧版和其他 Mod 的加载方式。不要直接覆盖或合并同名文件。已有别的加载器时，这份首次安装步骤不适用。
+4. 将整个 ZIP 解压到游戏目录外、自己有写权限的新文件夹。建议先对照 Release 页公布的 SHA-256 校验压缩包。可以在下载目录打开 PowerShell，运行以下命令。
+
+   Get-FileHash -LiteralPath '.\AIMewKit-v0.1.11.zip' -Algorithm SHA256
+
+二、在解压目录生成侧栏
+
+1. 打开解压后能看到“安装说明.txt”和“files”的文件夹。在“手动安装”子目录中，用新版 Edge 或 Chrome 打开“生成侧栏.html”。这是本地网页，可先用记事本查看源码。无需联网，可以断网使用。请勿把游戏文件上传到外部网站。
+2. 在网页中依次选择游戏目录里的 Mewgenics.exe 和 resources.gpak，点击“校验并生成”。选择游戏程序只用于校验版本，不会启动它。网页只读取资源包的目录及侧栏，不会改写游戏文件。
+3. 显示“校验通过”后点击“保存 house.swf”。将下载的文件移到解压目录中的 files\mods\RoomCatList\swfs\，没有 swfs 文件夹时请新建。若浏览器自动加了“(1)”等后缀，请确认最终文件名恰好是 house.swf。已有同名文件请勿覆盖，换一个全新解压目录。
+4. 确认 files\mods\RoomCatList\swfs\house.swf 存在后再继续。跳过这一步会缺少家园按钮。若版本不符、校验失败或浏览器拦截，请停止，不要关闭安全防护。
+
+三、复制文件
+
+1. 打开解压目录里的 files，将其中的 version.dll、chainloader.ini 和 mods 文件夹复制到游戏目录。复制的是 files 的内容。不要在游戏目录里再套一层 files，也不要复制手动安装工具、说明或两个 EXE。
+2. 已有 mods 目录时，仅添加下面两个插件子目录。遇到要求替换文件的提示请取消。安装后的目录应包含以下文件。
+
+   Mewgenics.exe                              原游戏文件，保持原样
+   resources.gpak                             原游戏文件，保持原样
+   version.dll
+   chainloader.ini
+   mods\RoomCatList\RoomCatList.dll
+   mods\RoomCatList\modinfo.gon
+   mods\RoomCatList\swfs\house.swf
+   mods\RoomCatList\licenses\                 五份许可声明
+   mods\MewKitPantry\MewKitPantry.dll
+
+   “手动安装\文件清单.sha256”列出了上述 11 个 Mod 文件的相对路径和 SHA-256。可以用 Get-FileHash 逐项核对。
+3. 从 Steam 启动游戏，进入家园，检查“一键布置”“分房 / 锁猫”和“选猫出征”。先核对锁猫名单和投送确认，再使用一键布置。投送和丢弃活猫不可撤销。
+4. 保留原 ZIP 和文件清单。生成后的 house.swf 含本机游戏资源，请勿将生成后的文件夹重新打包上传。
+
+四、手动卸载或撤销未完成的复制
+
+1. 完全退出游戏。按“手动安装\文件清单.sha256”核对本次新增的文件。只移走你能确认由本次安装添加、且内容未变的文件。拿不准的文件先备份。
+2. 移走上述两个插件 DLL、modinfo.gon、swfs\house.swf 和随包的五份许可。保留个人设置、锁猫记录、日志、旧版备份和其他 Mod。不要删除整个 mods 或 RoomCatList 文件夹。
+3. 仅当 version.dll 和 chainloader.ini 都是此次新增、此后未变且没有其他 Mod 共用时，才一并移走。共享加载器和自定义配置请保留。
+4. 如安装前手动移走过旧文件，可从自己的备份恢复。原版 Mewgenics.exe 和 resources.gpak 无需替换。卸载不会回退已保存的游戏进度。

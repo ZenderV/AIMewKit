@@ -1,6 +1,7 @@
 """Compile and run the synthetic home fixture against the dev player headers."""
 
 from pathlib import Path
+import os
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -35,7 +36,7 @@ def main():
                 "-o",
                 exe,
             ],
-            env=compiler_env(),
+            env=dict(os.environ, **compiler_env()),
             cwd=work,
             check=True,
         )

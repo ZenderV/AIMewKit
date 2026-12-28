@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def compiler_env():
     temp = ROOT / "build" / "zig-temp"
     temp.mkdir(parents=True, exist_ok=True)
-    return dict(os.environ, TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp),
+    # Only update build settings. Reassigning empty variables removes them on Windows.
+    return dict(TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp),
                 ZIG_GLOBAL_CACHE_DIR=str(ROOT/"build/zig-global"),
                 ZIG_LOCAL_CACHE_DIR=str(ROOT/"build/zig-local"))
 
@@ -41,7 +42,7 @@ def main():
             cli.error("请用 --output 指定游戏目录外尚不存在的 ZIP 路径。")
         if not (Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe").is_file():
             cli.error("缺少 .NET Framework 4.x x64 csc.exe")
-    env = dict(compiler_env(), AIMEWKIT_GAME=str(game), AIMEWKIT_ARCHIVE=str(archive))
+    env = dict(os.environ, **compiler_env(), AIMEWKIT_GAME=str(game), AIMEWKIT_ARCHIVE=str(archive))
 
     def run(module, *options):
         print(">>", module, *options, flush=True)

@@ -19,11 +19,11 @@ from distribution.dependencies import prepare
 from distribution.dev_game import GAME
 from rooms.compile import compile_imgui
 from sim.home.core.catalog import ROOT as root
-from tools.build import compiler_env
+from tools.build import WINDOWS_X64, compiler_env
 
 out=root/f'build/beta-{build}'
 preview='--shared-preview' in sys.argv
-package=out/('player-0.2.0-dev.2' if preview else 'player-0.1.11')
+package=out/('player-0.2.0-dev.2' if preview else 'player-0.1.12')
 work=package/'overlay'
 objects=package/'obj'
 site=SITES.__getitem__
@@ -111,7 +111,7 @@ def overlay(new,table):
 def compile_beta():
     def run(args,log):
         with (objects/log).open('wb') as f:
-            p=subprocess.run([zig,*args],cwd=host,stdout=f,stderr=f)
+            p=subprocess.run([zig,args[0],*WINDOWS_X64,*args[1:]],cwd=host,stdout=f,stderr=f)
         if p.returncode:raise RuntimeError((objects/log).read_text(encoding='utf8',errors='replace')[-1800:])
     def compile_one(name):
         c=name in ['mew_ui_api','pantry']
@@ -145,6 +145,8 @@ def compile_beta():
         if image[pe:pe+4]!=b'PE\0\0':
             raise ValueError('Invalid compiler output: '+name)
         image[pe+8:pe+12]=bytes(4)
+        from tools.check_cpu import verify
+        verify(name,bytes(image))
         path.write_bytes(image)
         print(name,hashlib.sha256(image).hexdigest())
 

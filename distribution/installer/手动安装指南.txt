@@ -1,9 +1,18 @@
-AIMewKit v0.1.11 手动安装与卸载
-Windows 64 位 · Steam 构建 27561992 · 适用于首次安装
+AIMewKit v0.1.12 手动安装与卸载
+Windows 64 位 · Steam 构建 27561992 · 首次安装及官方 v0.1.11 兼容性修复
 
 全程无需运行包里的安装或卸载 EXE。家园侧栏需要从你自己的游戏资源中生成。
 使用新版 Edge 或 Chrome 打开随包的离线网页即可，无需安装额外工具。
 开始游戏后，加载器和两个插件 DLL 仍会执行代码。如果不信任这些文件，先不要安装。
+
+仅限已完整安装官方 v0.1.11 的玩家手动升级
+
+完全退出游戏。备份以下两份旧 DLL 到游戏目录外，确认旧文件的 SHA-256 与这里一致。将新版 files 中相同路径的两份 DLL 一起替换到游戏目录，对照新版“手动安装\文件清单.sha256”核对。旧版侧栏、加载器、设置和存档均不用更改。若旧文件不匹配，请停止，先核实安装来源。若只换成功一份，请在启动前恢复原来的两份文件。完成升级后跳过以下首次安装步骤。
+
+mods\RoomCatList\RoomCatList.dll
+e4965b1f014c27e0ca5db1f82101f9e6a54ecfe6c24d6e65e499c4629edeff2e
+mods\MewKitPantry\MewKitPantry.dll
+81bfb000c42a3defeea264370219cdf69ecf63e601406226dea07abff9d4062f
 
 一、先检查
 
@@ -12,7 +21,7 @@ Windows 64 位 · Steam 构建 27561992 · 适用于首次安装
 3. 如果游戏目录已有 version.dll、chainloader.ini、mods\RoomCatList 或 mods\MewKitPantry，请停在这里。先备份原文件、锁猫名单和设置，确认旧版和其他 Mod 的加载方式。不要直接覆盖或合并同名文件。已有别的加载器时，这份首次安装步骤不适用。
 4. 将整个 ZIP 解压到游戏目录外、自己有写权限的新文件夹。建议先对照 Release 页公布的 SHA-256 校验压缩包。可以在下载目录打开 PowerShell，运行以下命令。
 
-   Get-FileHash -LiteralPath '.\AIMewKit-v0.1.11.zip' -Algorithm SHA256
+   Get-FileHash -LiteralPath '.\AIMewKit-v0.1.12.zip' -Algorithm SHA256
 
 二、在解压目录生成侧栏
 

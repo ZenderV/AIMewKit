@@ -12,7 +12,7 @@ void MKToday(){
     ImGui::SameLine();if(ImGui::RadioButton("布置",mkSection==4))mkSection=4;
     ImGui::SameLine();if(ImGui::RadioButton("记录",mkSection==2))mkSection=2;
 #ifdef MK_PLAYER
-    ImGui::TextWrapped("玩家版 v0.1.11   %s",mewkit::playerStage(a,preferences).c_str());
+    ImGui::TextWrapped("玩家版 v0.1.12   %s",mewkit::playerStage(a,preferences).c_str());
     ImGui::TextWrapped("锁定猫留在原房，允许配对，禁止自动送走或入箱。");
     if(w.resources&&w.food<a.housed)ImGui::TextWrapped("%s",mewkit::playerObstacle(a,w).c_str());
     ImGui::SetNextItemWidth(150);

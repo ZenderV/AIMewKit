@@ -8,16 +8,21 @@ import re
 import subprocess
 import ziglang
 
-from tools.build import ROOT, compiler_env
+from tools.build import ROOT, WINDOWS_X64, compiler_env
+from tools.check_cpu import check
 
 REV = "222cce79a2bca866dbfbcd91b55da11336ae88f4"
 ZIG = Path(ziglang.__file__).parent / "zig.exe"
 OUT = ROOT / "build/puref"
 SRC = ROOT / "build/highs-src"
-LIB = OUT / "highs.a"
+# Never reuse objects archived by older host-native builds.
+OBJ = OUT / "x64-baseline"
+LIB = OBJ / "highs.a"
 
 
 def run(*args, cwd=ROOT):
+    if args[0] == ZIG and args[1] in ("cc", "c++"):
+        args = (*args[:2], *WINDOWS_X64, *args[2:])
     subprocess.run(args, cwd=cwd, env=ENV, check=True)
 
 
@@ -27,7 +32,7 @@ ENV = dict(os.environ, **compiler_env())
 def solver(offline=False):
     if subprocess.check_output([ZIG, "version"], env=ENV).strip() != b"0.14.1":
         raise ValueError("Expected Zig 0.14.1")
-    OUT.mkdir(parents=True, exist_ok=True)
+    OBJ.mkdir(parents=True, exist_ok=True)
     if not (SRC / ".git").exists():
         if offline:
             raise FileNotFoundError("Missing pinned HiGHS checkout")
@@ -59,7 +64,7 @@ def solver(offline=False):
     )
 
     def compile_one(src):
-        obj = OUT / (src.replace("/", "_") + ".obj")
+        obj = OBJ / (src.replace("/", "_") + ".obj")
         if obj.exists() and obj.stat().st_mtime > max(config.stat().st_mtime, Path(__file__).stat().st_mtime):
             return obj
         args = ["cc"] if src.endswith(".c") else ["c++", "-std=c++17"]
@@ -86,9 +91,9 @@ def solver(offline=False):
     print("HiGHS", REV, len(sources))
     if not sources or len(sources) != len(set(sources)):
         raise ValueError("Invalid HiGHS source list")
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(8) as pool:
         objects = list(pool.map(compile_one, sources))
-    run(ZIG, "ar", "rcs", LIB.name, *(o.name for o in objects), cwd=OUT)
+    run(ZIG, "ar", "rcs", LIB.name, *(o.name for o in objects), cwd=OBJ)
     print(LIB, LIB.stat().st_size)
     return LIB
 
@@ -122,6 +127,7 @@ def build(destination=OUT, offline=False):
     )
     # Standalone test entry and preview use the same object and static library.
     run(ZIG, "c++", "-shared", "-O2", "-fno-sanitize=all", "-s", obj, lib, "-o", destination / "puref.dll")
+    check(destination / 'puref.dll')
     return [obj, lib]
 
 

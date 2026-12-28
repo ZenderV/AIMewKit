@@ -23,7 +23,7 @@ from tools.build import WINDOWS_X64, compiler_env
 
 out=root/f'build/beta-{build}'
 preview='--shared-preview' in sys.argv
-package=out/('player-0.2.0-dev.2' if preview else 'player-0.1.12')
+package=out/('player-0.2.0-dev.3.1' if preview else 'player-0.1.12')
 work=package/'overlay'
 objects=package/'obj'
 site=SITES.__getitem__

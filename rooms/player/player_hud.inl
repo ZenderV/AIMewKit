@@ -5,6 +5,21 @@ void mkDailyPoll(){
     static ULONGLONG last=0;
     if(!g_last_poll||last==g_last_poll||profileDb!=g_snapshot.cat_database)return;
     last=g_last_poll;
+#ifdef MK_PX_PREVIEW
+    if(!mk.running&&!delivery.pending&&!mkRemains.id&&!mewkit::furniture::busy()&&
+       !roomcats::HasPendingCatAction()&&!roomcats::HasPendingCatMove()&&!roomcats::NewbornBatchActive()){
+        try{
+            auto menu=mewkit::clean::menuGeneration.load();
+            bool allowed=profileMenu==menu&&mkPrefsValid&&!mkDate.paused()&&!mkOriginCard.preparing&&
+                (mkLiveOnly()||(watchError.empty()&&mkDate.slot==slotName&&mkDate.observed==g_snapshot.game_day));
+            auto folder=mkPersistent()&&!mkLiveOnly()?MKSettings().parent_path():std::filesystem::path{};
+            mkStudy.poll(g_snapshot,profiles,folder,slotName,menu,allowed,
+                [](mewkit::Id id,std::array<mewkit::Id,2>& parents){
+                    return roomcats::ReadParentIds(g_snapshot.cat_database+0x38,id,parents);
+                });
+        }catch(...){mkStudy={};}
+    }
+#endif
     auto key=mkLiveOnly()?(mkSaveBase.empty()?std::string("temporary"):mkSaveBase):slotName;
     player_daily::observe(g_snapshot,key,profiles,preferences);
     static std::string previous;

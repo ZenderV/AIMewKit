@@ -201,9 +201,12 @@ void mkCycle(bool open){
     if(mewkit::overnight::run.mutationProbe)return;
 #ifdef MK_PX_PREVIEW
     // Only compare a stable player snapshot. No proposal, command or UI state is replaced.
-    static mewkit::px::PlayerPreview comparison;
-    const auto difference=comparison.observe(s,profiles,world,preferences,watch.goals,today,key);
-    if(!difference.empty())Log("MK_CHECK shared-0.2.0-dev.1 "+difference);
+    try{
+        static mewkit::px::PlayerPreview comparison;
+        const auto difference=mkStudy.compare(comparison,s,profiles,world,preferences,today,key,
+                                               mewkit::clean::menuGeneration.load());
+        if(!difference.empty())Log("MK_CHECK shared-0.2.0-dev.3.1 "+difference);
+    }catch(...){Log("MK_CHECK preview unavailable");}
 #endif
 #ifdef MK_PLAYER
     auto done=[&](const std::string& message){

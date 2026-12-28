@@ -23,6 +23,9 @@ void testPxPreview(){
     px::PlayerPreview preview;
     auto initial=planHouse(s,g,w,cfg,{});
     CHECK(initial.complete);
+#ifdef _WIN32
+    testPxState(s,g,w,cfg,initial);
+#endif
     auto incomplete=s;
     Cat outside;outside.id=99;outside.location=99;outside.location_key="pipe:0";
     incomplete.cats.push_back(outside);

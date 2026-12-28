@@ -87,6 +87,9 @@ bool catButton(const char* label,float width,bool focus=false,float height=0){
     bool hit=ImGui::Button(label,{width,height});
     ImGui::PopStyleColor(4);return hit;
 }
+#ifdef MK_PX_PREVIEW
+#include "player_px_settings.inl"
+#endif
 void playerSettings(float em){
     auto save=[](){MKSave();controller.updated=0;};
     auto count=[&](const char* label,int& value,int lo,int hi,const char* tip){
@@ -110,6 +113,9 @@ void playerSettings(float em){
         ImGui::TextWrapped("%s",detail);
     };
     ImGui::BeginChild("options",{0,0},ImGuiChildFlags_Borders);
+#ifdef MK_PX_PREVIEW
+    mkPxSettings();
+#endif
     ImGui::BeginDisabled(!mkPrefsValid||mkDate.paused()||mk.running);
     ImGui::TextColored({.16f,.32f,.29f,1},"留猫与出征");
     count("最低留猫",preferences.minRoster,0,64,"达到下限就能出征。低于下限时会先询问，0 表示关闭下限。");

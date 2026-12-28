@@ -35,7 +35,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --shared-preview --test
 ~~~
 
-输出在 `build/beta-27561992/player-0.2.0-dev.2/`，不会打包进玩家版。合成家园测试检查阶段切换、资料缺失、锁猫、日期回退和切档。共享核心只记录差异，原玩家版按钮仍然可以执行实际操作。
+输出在 `build/beta-27561992/player-0.2.0-dev.3.1/`，不会打包进玩家版。开发版在猫舍设置页显示繁育预览。目标只影响共享核心的只读对照，原玩家版按钮仍然可以执行实际操作。开发预览会在插件设置目录保存独立的 `breeding-<存档标识>.txt`，不修改游戏存档。该文件含本地存档和猫咪标识，请勿随日志公开。
+
+合成家园用例见[进度与目标测试](../tests/test_px_state.inl)和[原有预览测试](../tests/test_px_preview.inl)。测试使用临时目录，不读取个人存档。
 
 ### 单独构建家具规划器
 

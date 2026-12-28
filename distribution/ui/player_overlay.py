@@ -1,6 +1,7 @@
 """Player-only integration with the pinned RoomCatList host. No stock or night service."""
 from pathlib import Path
 import re
+import sys
 
 
 def customize(name, body):
@@ -70,6 +71,8 @@ bool ReadNarrowString(""")
             "house/care/remains.inl", "house/delivery/surplus.inl", "player/player_decor.inl")]
         for group in ("house/daily", "ui/views"):
             files.extend(sorted((rooms / group).glob("*.inl")))
+        if "--shared-preview" in sys.argv:
+            files.append(rooms / "player/player_px_settings.inl")
         glyphs = "".join(path.read_text("utf8") for path in files)
         once('g_font_glyphs.AddBasicLatin();','g_font_glyphs.AddBasicLatin();g_font_glyphs.AddText("'+
              ''.join(sorted(set(re.findall('[一-鿿]', glyphs))))+'");')

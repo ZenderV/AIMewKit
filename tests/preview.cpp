@@ -10,7 +10,12 @@
 
 #include <cstdlib>
 #include <cstdio>
-#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "Failed at %d\n", __LINE__); std::exit(1); } } while (0)
+#define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "Failed at %s:%d (%s)\n", __FILE__, __LINE__, #expr); std::exit(1); } } while (0)
+#ifdef _WIN32
+#include <chrono>
+#include "player_px_state.hpp"
+#include "test_px_state.inl"
+#endif
 #include "test_px_preview.inl"
 
 int main() { testPxPreview(); }

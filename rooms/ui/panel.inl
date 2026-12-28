@@ -8,6 +8,10 @@ bool mkStop=false;
 ULONGLONG mkDeadline=0;
 }
 #include "targets.inl"
+#ifdef MK_PX_PREVIEW
+#include "player_px_state.hpp"
+namespace { mewkit::px::PlayerStudy mkStudy; }
+#endif
 #include "delivery.inl"
 #include "decor.hpp"
 #ifdef MK_PLAYER

@@ -55,7 +55,7 @@ struct PlayerPreview {
 
     std::string observe(const RoomSnapshot& s,const Profiles& genes,const World& w,
                         const Options& cfg,const std::set<std::string>& goals,
-                        const Today& live,const std::string& fingerprint){
+                        const Today& live,const std::string& fingerprint,const Progress* confirmed=nullptr){
         if(owner!=s.cat_database||slot!=w.slot||day>s.game_day){
             owner=s.cat_database;slot=w.slot;day=-1;history={};last.clear();
         }
@@ -69,7 +69,7 @@ struct PlayerPreview {
                !w.aura.count(c.id)||!w.rooms.count(c.location_key)))return {};
         }
         day=s.game_day;last=fingerprint;
-        history=observeRoster(s,genes,w,history);
+        history=confirmed?*confirmed:observeRoster(s,genes,w,history);
         if(!cfg.focus.empty()&&cfg.focus!=twin)return "skipped=unsupported-focus";
         auto candidate=calculate(s,genes,w,cfg,goals,history);
         const auto& a=candidate.plan;

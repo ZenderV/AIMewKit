@@ -32,5 +32,9 @@ def generate(emit):
     # The host can have negative IDs represented as -2, not unsigned integers.
     if len(native)!=760 or native!=set(records):
         raise ValueError('Mutation catalog differs from the pinned reader')
+    emit_values(records,emit)
+
+
+def emit_values(records,emit):
     emit('part_values.inl','\n'.join('{"%s",%d,{%s},%d,%d,%d},'%
         (key,row[0],','.join(map(str,row[1:8])),*row[8:]) for key,row in records.items()))

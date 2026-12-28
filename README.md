@@ -33,6 +33,18 @@
 | **v0.1.11** | 玩家版。安装、升级和卸载说明均对应此版本 |
 | **0.2.0-dev.1** | 开发预览。可在相同家园快照上比较 pureX 1.2.1 与现有方案。共享核心只记录差异，实际操作仍由 v0.1.11 执行 |
 
+## 模拟器与算法
+
+[家园推演 1.0](sim/README.md) · [pureX 与 pureF 算法实现](docs/ALGORITHMS.md) · [200 轮研究结果](docs/RESULTS.md)
+
+仅用 Python 3.13 即可复算公开数据。使用自己的 Build 27561992 游戏目录，可以运行模拟器和本机网页，无需启动游戏。
+
+~~~powershell
+python -B -m tools.research_results
+python -B -X utf8 -m tools.prepare_sim --game "D:\Games\Mewgenics"
+python -B -X utf8 -m sim.home serve --open
+~~~
+
 ## 源码导航
 
 | 目录 | 内容 |
@@ -43,8 +55,9 @@
 | [rooms/generators](rooms/generators/) · [shared](shared/) | 从本机游戏数据生成构建所需的表 |
 | [pantry](pantry/) · [distribution](distribution/) | 补粮插件、版本适配、玩家构建与安装器 |
 | [tests](tests/) · [tools](tools/) | 离线测试与提交前检查 |
+| [sim](sim/) · [研究数据](docs/evidence/px121.csv) | 家园模拟器、实验界面、匿名逐轮结果 |
 
-完整构建需要本机游戏、固定版本的宿主、历史兼容性校验输入和 Windows 工具链。仓库不分发游戏、提取资源、二进制文件、存档或个人研究资料。无需游戏即可运行[源码与隐私检查](docs/BUILD.md#源码检查)。
+[离线编译](docs/BUILD.md#离线构建)支持无游戏的规则测试，以及仅需当前版本游戏数据的共享繁育核心预览。生成可安装的插件 DLL 还需要 Windows 宿主和历史兼容校验输入。仓库不分发游戏资源、可执行文件、存档或私人回放。
 
 ## 问题反馈
 

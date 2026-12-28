@@ -25,6 +25,18 @@
 !/tests/*.cpp
 !/tests/*.inl
 !/tools/*.py
+!/sim/__init__.py
+!/sim/home/**/*.py
+/sim/home/records/
+/sim/home/checks/
+!/sim/home/web/*.js
+!/sim/home/web/*.css
+!/sim/home/web/index.html
+!/sim/home/examples/blueprint_examples.json
+!/sim/README.md
+!/docs/ALGORITHMS.md
+!/docs/RESULTS.md
+!/docs/evidence/px121.csv
 
 # An export or backup can contain files with source extensions.
 build/

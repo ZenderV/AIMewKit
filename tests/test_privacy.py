@@ -48,6 +48,9 @@ class PublicTree(unittest.TestCase):
             "user/saves/names.md",
             "pure/example.py",
             "sim/script.py",
+            "sim/home/records/private.py",
+            "sim/home/checks/record.py",
+            "sim/home/web/dump.json",
             "docs/research/note.md",
             "rooms/build/output.hpp",
             "rooms/local/notes.py",
@@ -61,6 +64,8 @@ class PublicTree(unittest.TestCase):
             "rooms/decision/px_context.hpp",
             "tests/installer.py",
             "docs/PLAYER.md",
+            "sim/home/core/engine.py",
+            "docs/evidence/px121.csv",
         ):
             self.git("check-ignore", "--no-index", name, ok=False)
 

@@ -16,9 +16,32 @@ python -B -X utf8 tools/check_public.py
 
 `--worktree` 检查已跟踪文件与可提交的新文件。默认模式读取 Git 暂存对象，即使强制添加了忽略文件，提交钩子也会检查它。克隆后需为每份副本单独启用钩子。提交前另行检查作者姓名和邮箱、变更内容及新增文件的来源。扫描规则无法识别所有隐私信息。
 
-## 本地构建依赖
+## 离线构建
 
-**仅克隆仓库无法直接生成 DLL。** 这里记录的是 Windows x64 上已验证的构建方式。宿主、生成文件、工具链和旧版校验输入须在本机另行准备。缺少旧版参考数据时，可以阅读源码并运行上面的检查，完整构建会停止。请保留版本校验。
+从克隆后的仓库根目录执行。已在 Windows x64、Python 3.13、Zig 0.14.1 验证。运行 Python 脚本时保持断言开启。
+
+| 目标 | 额外输入 | 输出 |
+| --- | --- | --- |
+| 复算研究结果 | 无 | 控制台汇总 |
+| 编译留种和出征规则测试 | Zig | `build/core/rules.exe` |
+| [运行模拟器](../sim/README.md) | 本机 Build 27561992 的资源包 | `build/sim-native/` 内的本机缓存 |
+| 编译共享核心预览 | Git、Zig、当前游戏资源、首次获取上游头文件所需的网络 | `build/core/preview.exe` |
+
+~~~powershell
+python -B -m tools.research_results
+python -m pip install ziglang==0.14.1
+python -B -m tools.build_core --rules-only
+python -B -X utf8 -m tools.build_core --game "D:\Games\Mewgenics"
+python -B -X utf8 -m unittest discover -s sim/home/tests -t .
+~~~
+
+已有 Zig 可省略安装，使用 `--zig` 指定可执行文件。未指定时先找 PATH 上的 Zig，再尝试 Python 包。完整核心第一次编译会从上游固定提交取得 4 份头文件，不执行上游脚本。离线时用 `--host` 指向已有该提交的 Git 仓库。源码缓存和编译产物都保存在被忽略的 build 下。
+
+[离线构建脚本](../tools/build_core.py)使用当前版数值表，与模拟器核对 761 个变异键，并运行合成家园测试。它不加载游戏或写入玩家存档。早期验证采用旧宿主表，因此本次编译成功不能证明两版生成表及全部轨迹相同。
+
+## 游戏插件 DLL 的本地构建依赖
+
+**仅克隆仓库无法直接生成 DLL。** 这里记录的是 Windows x64 上已验证的构建方式。宿主、生成文件、工具链和旧版校验输入须在本机另行准备。缺少旧版参考数据时，可以阅读源码并运行上面的检查，插件 DLL 构建会停止。请保留版本校验。
 
 | 输入 | 位置及要求 |
 | --- | --- |
@@ -30,7 +53,7 @@ python -B -X utf8 tools/check_public.py
 
 宿主锁定版本早于根许可文件的加入。该版本的 `src` 和 `tools` 与[声明 MIT 的上游版本](https://github.com/ether-zhang/Mewgenics-RoomCatList/tree/ad7a2c1ffb9a1611a13dbcb2053a83555610b011)对应目录的 Git 树一致。保留[上游声明](../licenses/RoomCatList.txt)。
 
-## 编译
+## 编译游戏插件
 
 使用自己有权使用的游戏副本。构建脚本不会启动游戏。开发副本可能读写日常游戏存档，不要用日常进度测试投送、丢弃等操作。不要用 Python 的 `-O` 模式运行校验脚本。
 
@@ -54,7 +77,7 @@ python -B -X utf8 -m distribution.port --compile
 
 `distribution.audit` 输出第一轮版本匹配结果，个别字段还需 [兼容性检查](../distribution/compat/patch_27557204.py) 和 [构建脚本](../distribution/port.py) 复核。任一步报错时停止。成功后在 `build/beta-27561992/player-0.1.11/` 查看 `RoomCatList.dll` 和 `MewKitPantry.dll`。
 
-### 共享繁育核心预览
+### 游戏内只读预览
 
 ~~~powershell
 python -B -X utf8 -m distribution.port --shared-preview --compile

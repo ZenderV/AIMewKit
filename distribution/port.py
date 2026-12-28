@@ -24,7 +24,7 @@ from tools.build import WINDOWS_X64, compiler_env
 out=root/f'build/beta-{build}'
 live='--shared-player' in sys.argv
 preview=live or '--shared-preview' in sys.argv
-package=out/('player-0.2.0-dev.3.2' if live else 'player-0.2.0-dev.3.1' if preview else 'player-0.1.12')
+package=out/('player-0.2.0-dev.3.3' if live else 'player-0.2.0-dev.3.1' if preview else 'player-0.1.12')
 work=package/'overlay'
 objects=package/'obj'
 site=SITES.__getitem__
@@ -107,6 +107,11 @@ def overlay(new,table):
         dest=work/path.name
         content=''.join(lines).encode('utf8')
         if not dest.exists() or dest.read_bytes()!=content:dest.write_bytes(content)
+    if live:
+        from rooms.generators.player_pf import generate
+        generate(work)
+        for name in ("pf_input.hpp", "pf_model.hpp", "pf_grid.hpp"):
+            (work/name).write_bytes((root/"rooms/furniture"/name).read_bytes())
     (package/'addresses.json').write_text(json.dumps({hex(k):hex(v) for k,v in sorted(table.items())},indent=2))
 
 def compile_beta():
@@ -121,7 +126,7 @@ def compile_beta():
         cmd=['cc'] if c else ['c++','-std=c++17']
         if not c:cmd.extend(['-DMK_BETA_PURE','-DMK_PLAYER'])
         if preview and not c:cmd.extend(['-DMK_PX_SHARED','-DMK_PX_PREVIEW'])
-        if live and not c:cmd.append('-DMK_PX_LIVE')
+        if live and not c:cmd.extend(['-DMK_PX_LIVE','-DMK_PF_LIVE'])
         run([*cmd,'-O1','-fms-extensions','-fno-sanitize=all','-DNDEBUG','-D_CRT_SECURE_NO_WARNINGS',
              '-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD','-DIMGUI_USE_WCHAR32','-I'+str(work),'-Ivendor/imgui',
              '-Ivendor/mew-ui-api/src/native','-c',src,'-o',dest],name+'.log')

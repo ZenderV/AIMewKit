@@ -8,7 +8,22 @@ inline Id pipeOccupant(const RoomSnapshot& s){
 }
 struct Effects {
     double comfort=0,stim=0,health=0,evolution=0,appeal=0,suppress=0,risk=0;
+#ifdef MK_PF_LIVE
+    // Retain per-source observations before positive/negative effects cancel.
+    // Only the live adapter reads these fields from individual residents.
+    double negativeHealth=0,preventIncest=0,preventKittens=0,allowGayKittens=0;
+    void observe(const std::string& key,double value){
+        if(key=="Health"&&value<0)negativeHealth-=value;
+        if(key=="PreventIncest")preventIncest+=value;
+        if(key=="PreventKittens")preventKittens+=value;
+        if(key=="AllowGayKittens")allowGayKittens+=value;
+    }
+#endif
     void add(const Effects& b,int sign=1){
+#ifdef MK_PF_LIVE
+        negativeHealth+=sign*b.negativeHealth;preventIncest+=sign*b.preventIncest;
+        preventKittens+=sign*b.preventKittens;allowGayKittens+=sign*b.allowGayKittens;
+#endif
         comfort+=sign*b.comfort;stim+=sign*b.stim;health+=sign*b.health;
         evolution+=sign*b.evolution;appeal+=sign*b.appeal;suppress+=sign*b.suppress;risk+=sign*b.risk;
     }

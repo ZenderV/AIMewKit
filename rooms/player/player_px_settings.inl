@@ -5,8 +5,8 @@ void mkPxSettings(){
     const auto& s=g_snapshot;
     const auto& r=study.record;
 #ifdef MK_PX_LIVE
-    ImGui::TextColored({.16f,.32f,.29f,1},"繁育目标    0.2.0-dev.3.2");
-    ImGui::TextWrapped("目标用于一键布置和留种。选猫出征时按新亲本名单核对借用。");
+    ImGui::TextColored({.16f,.32f,.29f,1},"繁育目标    0.2.0-dev.3.3");
+    ImGui::TextWrapped("一键布置使用 pureX 分房和留种，启用自动摆家具时由 pureF 规划。选猫出征时按新亲本名单核对借用。");
 #else
     ImGui::TextColored({.16f,.32f,.29f,1},"繁育预览    0.2.0-dev.3.1");
     ImGui::TextWrapped("目标仅用于对照，实际布置和出征仍按原设置执行。");

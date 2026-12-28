@@ -32,6 +32,12 @@ struct Genes {
         residentFounder=ordinary&&(flags==1||flags==3);
     }
 #endif
+#ifdef MK_PF_LIVE
+    std::int64_t rival=-1;
+    double aggression=0,hostility=0;
+    bool hungry=false;
+    std::array<int,15> pfParts{};
+#endif
     bool complete=false,retired=false,defended=false,dead=false;
     int injuries=0,act=0,chapter=0,difficulty=0,aging=0;
     int slots=0, preferenceSex=-1;

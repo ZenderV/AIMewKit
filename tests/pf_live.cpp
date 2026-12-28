@@ -1,0 +1,227 @@
+// No game process or host DLL. Use the standalone solver from this build.
+#include <sstream>
+#include <iostream>
+#include <array>
+#include <algorithm>
+#include <functional>
+#include <limits>
+#include <cmath>
+#include <vector>
+#include "player_pf.hpp"
+using namespace mewkit;
+namespace f=mewkit::furniture;
+using Solver=const char*(*)(const char*);
+Solver solver;
+extern "C" const char* aimewkit_puref(const char* text) noexcept{return solver(text);}
+#define CHECK(x) do{if(!(x))throw std::runtime_error("line "+std::to_string(__LINE__)+" " #x);}while(false)
+template<class F> void rejects(F fn){
+    try{fn();}catch(...){return;}
+    throw std::runtime_error("expected rejection");
+}
+std::string file(const std::string& name){
+    std::ifstream in(name,std::ios::binary);
+    CHECK(in.good());return {std::istreambuf_iterator<char>(in),{}};
+}
+f::Item item(Id id,std::string key){
+    f::Item i;i.id=id;i.key=key;i.record=id+1000;return i;
+}
+
+size_t replay(const std::string& input,const std::string& response){
+    auto home=puref::parse(input.c_str());
+    f::Job job;std::set<Id> added;Id id=0;RoomSnapshot s;
+    for(auto& room:home.rooms){
+        CatLocation loc;loc.key="room:"+room.name;loc.kind=LocationKind::Room;loc.component=s.locations.size()+1;
+        s.locations.push_back(loc);
+        for(auto& p:room.pieces){
+            auto i=item(++id,home.catalog[p.id].name);auto def=pf::definition(i.key);
+            i.room=room.name;i.grid=loc.component;i.actor=i.record+1;
+            i.x=p.at%room.stride()-def.left;i.y=p.at/room.stride()-def.bottom;
+            job.items.push_back(i);
+        }
+    }
+    for(size_t i=0;i<home.catalog.size();i++)for(int j=0;j<home.stock[i];++j){
+        job.items.push_back(item(++id,home.catalog[i].name));
+        if(j<home.delivery[i])added.insert(id);
+    }
+    World world;
+    for(auto& l:s.locations)world.rooms[l.key]={};
+    auto fits=[&](const f::Job& current){
+        std::vector<decor::Piece> placed;
+        for(auto& i:current.items)if(!i.room.empty())
+            placed.push_back({"room:"+i.room,i.key,false,i.x,i.y});
+        decor::Layout board;
+        return board.load(world,placed);
+    };
+    CHECK(fits(job));
+    pf::Run run;run.ready=true;run.expected.rows=pf::index(job);
+    run.plan=pf::preflight(input,response,job,added);
+    while(!run.complete()){
+        job.cells.clear();job.grid=0;job.room.clear();
+        run.prepare(job,s);
+        auto next=job;
+        auto& i=next.items.at(job.index);
+        if(job.grid){
+            CHECK(job.cells.size()==1&&job.cells[0]==std::make_pair(job.x,job.y));
+            i.x=job.x;i.y=job.y;i.actor=i.record+1;
+        }else i.actor=0;
+        i.grid=job.grid;i.room=job.room;
+        std::reverse(next.items.begin(),next.items.end());
+        CHECK(f::reconcile(job,next)==f::Outcome::Placed);
+        CHECK(fits(next));
+        job=std::move(next);run.accepted();
+        CHECK(pf::same(pf::index(job),run.expected.rows));
+    }
+    CHECK(pf::same(pf::index(job),run.plan.finalRows));
+    return run.plan.steps.size();
+}
+
+// Feed synthetic scans into the actual host control flow. No game hooks.
+void click(const RoomSnapshot& s,const Profiles& profiles,World world,Today today,
+           f::Job scan,px::PlayerStudy mkStudy,std::string slotName){
+    struct {
+        px::LivePlan live;
+        pf::Run pf;
+        bool checkFurniture=false,retriedDecor=false,furnished=false;
+        std::set<Id> moved;
+        Id scanSince=0,expires=0;
+        bool current(const RoomSnapshot& s)const{return s.valid;}
+    } run;
+    struct {bool paused(){return false;}} mkDate;
+    struct {Id updated=0,stableSince=0;} controller;
+    auto MKSettings=[](){return std::filesystem::current_path()/"local.ini";};
+    auto Log=[](auto){};
+    bool stopped=false;
+    auto stop=[&](auto){return stopped=true;};
+    auto skipRest=[](auto){throw std::runtime_error("unexpected skip");return true;};
+    auto settling=[](){return false;};
+    Id now=1,g_last_poll=0,profileMenu=3;
+    run.live.pinned=true;run.live.fixed=today;
+    mkStudy.status=px::Observation::Ready;mkStudy.slot=slotName;
+    mkStudy.record.day=s.game_day;mkStudy.menu=profileMenu;mkStudy.owner=s.cat_database;
+    auto path=pf::ledgerFile(MKSettings().parent_path(),slotName);
+    auto tick=[&](f::Job next)->bool{
+#include "player_pf_apply.inl"
+    };
+    CHECK(tick(scan)&&run.pf.started());
+    while(pf::worker.busy())Sleep(1);
+    auto changed=scan;changed.items.front().flags=2;
+    CHECK(tick(changed)&&stopped&&!run.checkFurniture&&!std::filesystem::exists(path));
+    run.pf={};stopped=false;
+    CHECK(tick(scan));
+    while(pf::worker.busy())Sleep(1);
+    CHECK(tick(scan)&&!stopped&&run.checkFurniture&&f::phase==f::Queued);
+    f::phase=f::Rejected;f::error=12;
+    CHECK(tick(scan)&&run.retriedDecor&&!run.expires&&f::phase==f::Queued&&f::error==0);
+    while(!run.furnished){
+        CHECK(!stopped&&f::phase==f::Queued&&run.checkFurniture&&!std::filesystem::exists(path));
+        const auto& j=f::job;
+        auto& i=scan.items.at(j.index);
+        CHECK(i.id==j.items[j.index].id&&!j.room.empty());
+        i.room=j.room;i.grid=j.grid;i.actor=i.record+1;i.x=j.x;i.y=j.y;
+        world.rooms.at("room:"+i.room).sum.add(decor::catalog().at(i.key).value);
+        std::reverse(scan.items.begin(),scan.items.end());
+        f::phase=f::Applied;now+=1000;
+        bool pending=tick(scan);
+        CHECK(!stopped&&pending==!run.furnished&&run.expires==now+120000);
+    }
+    CHECK(!run.moved.empty()&&run.pf.complete()&&std::filesystem::exists(path));
+    run.pf={};run.furnished=false;
+    CHECK(!tick(scan)&&run.furnished&&!run.pf.started());
+    std::cout<<"player click, stale request, retry, completion and unchanged inventory passed\n";
+}
+
+void fixture(){
+    RoomSnapshot s;Profiles genes;World w;Today a;
+    s.scene=1;s.cat_database=2;s.valid=s.in_house=true;s.game_day=10;
+    w.effects=w.resources=w.defenseKnown=true;
+    a.complete=a.safe=a.pure=true;a.housed=2;a.nursery="room:Floor1_Large";a.pair.a=1;a.pair.b=2;
+    for(auto key:{"room:Floor1_Large","room:Attic"}){
+        CatLocation l;l.key=key;l.component=s.locations.size()+1;l.kind=LocationKind::Room;
+        s.locations.push_back(l);w.rooms[key]={};
+    }
+    for(int i=1;i<=2;i++){
+        Cat c;c.id=i;c.component=20+i;c.location_key=a.nursery;c.location=1;
+        c.active=c.details.valid=c.parents.valid=true;c.details.age=2+i;c.details.genetic.fill(7);
+        c.details.sex=i-1;c.details.sexuality=.1;
+        auto& g=genes[i];g.seed=500+i;g.complete=true;g.libido=.75;g.preferenceSex=i-1;
+        g.aggression=.14;g.mateCharm=7;g.fertility=1.1;
+        if(i==1){g.pfParts[2]=759;g.keys.insert(px::twin);g.rival=2;g.hostility=.3;}
+        s.cats.push_back(c);w.family[i]={};w.aura[i]={};a.cats[i].target=a.nursery;
+    }
+    w.rooms.at(a.nursery).count=2;a.projected=w.rooms;
+    px::PlayerStudy h;h.record.twins=true;h.facts.carriers=1;
+    CHECK(pf::stageFor(s,w,h)=="single");
+    h.record.twins=false;CHECK(pf::stageFor(s,w,h)=="grow");
+    h.record.pair=10;CHECK(pf::stageFor(s,w,h)=="stable");
+    auto large=w;large.rooms["room:Floor1_Small"]={};h.record.pair=-1;
+    CHECK(pf::stageFor(s,large,h)=="seven");
+    CHECK(decor::emptyBoard("room:Attic",2).width==20&&decor::emptyBoard("room:Attic",3).width==37);
+    f::Job job;
+    const auto name="set_spider_candelabra";
+    for(Id i=1;i<=3;i++)job.items.push_back(item(i,name));
+    auto packet=pf::packet(s,genes,w,a,job,"single",{1,2,3});
+    auto mixed=w;
+    mixed.aura.at(1).observe("Health",3);
+    mixed.aura.at(1).observe("Health",-3);
+    mixed.aura.at(2).observe("PreventKittens",1);
+    auto observed=puref::parse(pf::packet(s,genes,mixed,a,job,"single",{}).c_str());
+    CHECK(observed.rooms[0].negativeHealth==3&&observed.rooms[0].rank==-1);
+    std::ofstream("player.packet",std::ios::binary)<<packet;
+    auto ticket=pf::worker.start(packet);
+    CHECK(ticket);
+    while(pf::worker.busy())Sleep(1);
+    rejects([&]{pf::worker.take(ticket+1);});
+    auto output=pf::worker.take(ticket);
+    std::ofstream("player.answer",std::ios::binary)<<output;
+    CHECK(replay(packet,output)>0);
+    auto plan=pf::preflight(packet,output,job,{1,2,3});
+    px::LivePlan locked;locked.fixed=a;
+    CHECK(pf::safeAfter(pf::index(job),plan.finalRows,s,w,locked));
+    rejects([&]{pf::preflight(packet,output+"Attic missing 1 1\n",job,{});});
+    rejects([&]{pf::preflight(packet,output+"Attic set_spider_candelabra 999 999\n",job,{});});
+    rejects([&]{pf::preflight(packet,"error failed",job,{});});
+    rejects([&]{pf::preflight(packet,output+"Attic set_spider_candelabra 999\n",job,{});});
+    // The physical record changes when a different copy of the same item is touched.
+    auto changed=job;
+    changed.items[1].flags=2;CHECK(f::reconcile(job,changed)==f::Outcome::Conflict);
+    changed=job;changed.items.pop_back();CHECK(f::reconcile(job,changed)==f::Outcome::Conflict);
+    changed=job;changed.day++;CHECK(f::reconcile(job,changed)==f::Outcome::Conflict);
+    changed=job;changed.owner++;CHECK(f::reconcile(job,changed)==f::Outcome::Conflict);
+    changed=job;changed.items.push_back(job.items[0]);rejects([&]{pf::index(changed);});
+    CHECK(f::resolve(f::Outcome::Unchanged,7,false)!=f::Action::Accept);
+    CHECK(f::resolve(f::Outcome::Conflict,0,false)==f::Action::Stop);
+    auto key="steamcampaign01-"+std::string(16,'c');
+    click(s,genes,w,a,job,h,key);
+    pf::Ledger now{key,"single",10,2,pf::index(job)};
+    CHECK(now.added({}).size()==3);
+    auto old=pf::Ledger::decode(now.encode(),key);
+    CHECK(!now.due(old)&&now.added(old).empty());
+    old.rows.at(2).room="Attic";CHECK(now.due(old)&&now.added(old).empty());
+    old.rows.erase(2);CHECK(now.added(old)==std::set<Id>{2});
+    now.rows.at(2).flags=2;CHECK(now.added(old).empty());
+    rejects([&]{pf::Ledger::decode(now.encode(),key+"x");});
+    rejects([&]{pf::Ledger::decode(now.encode()+"x",key);});
+    auto path=pf::ledgerFile(std::filesystem::current_path(),key);
+    CHECK(same_day::write(path,now.encode()));now.day=9;
+    CHECK(pf::previous(path,now).rows.empty());
+    auto extra=item(9,"special_birthcontrol");job.items.push_back(extra);
+    auto special=puref::parse(pf::packet(s,genes,w,a,job,"single",{}).c_str());
+    CHECK(!special.catalog.back().mobile());
+    std::cout<<"player PF2, inventory, replay, coordinate mapping, conflict and lock tests passed\n";
+}
+int main(int argc,char** argv){
+    try{
+        if(argc==2){
+            int n=std::stoi(argv[1]);size_t steps=0;
+            for(int j=0;j<n;++j){
+                try{steps+=replay(file(std::to_string(j)+".in"),file(std::to_string(j)+".out"));}
+                catch(...){std::cerr<<"sample "<<j<<"\n";throw;}
+            }
+            std::cout<<"archive replay "<<n<<" households "<<steps<<" verified moves\n";
+            return 0;
+        }
+        auto dll=LoadLibraryW(L".\\puref.dll");CHECK(dll);
+        solver=reinterpret_cast<Solver>(GetProcAddress(dll,"aimewkit_puref"));CHECK(solver);
+        fixture();return 0;
+    }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
+}

@@ -30,7 +30,7 @@ def main():
     cli.add_argument("--test", action="store_true", help="测试安装与卸载，预览版则运行合成家园测试")
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--shared-preview", action="store_true", help="编译只读对照 DLL")
-    mode.add_argument("--shared-player", action="store_true", help="编译实际执行 pureX 分房的开发 DLL")
+    mode.add_argument("--shared-player", action="store_true", help="编译实际执行 pureX 分房和 pureF 家具布置的开发 DLL")
     cli.add_argument("--output", type=Path, help="自选 ZIP 路径，目标须不存在")
     args = cli.parse_args()
     if os.name != "nt" or sys.maxsize < 2**32 or sys.version_info < (3, 11) or not __debug__:

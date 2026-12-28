@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import ziglang
 from tools.build import compiler_env, ROOT as root
 live = "--shared-player" in sys.argv
-version = "0.2.0-dev.3.2" if live else "0.2.0-dev.3.1"
+version = "0.2.0-dev.3.3" if live else "0.2.0-dev.3.1"
 overlay = root / f"build/beta-27561992/player-{version}/overlay"
 
 
@@ -38,6 +38,9 @@ def main():
     for source in [*(root / "rooms/decision").glob("px_*"), *(root / "rooms/player").glob("player_px_*")]:
         if source.read_text("utf8") != (overlay / source.name).read_text("utf8"):
             raise RuntimeError(f"Rebuild the shared preview before testing {source.name}")
+    if live:
+        from tests.player_pf import verify as verify_pf
+        verify_pf(overlay)
     with TemporaryDirectory(dir=root / "build") as work:
         if live:
             fixture_headers(Path(work))
@@ -55,7 +58,7 @@ def main():
                 "-DMK_PLAYER",
                 "-DMK_PX_SHARED",
                 "-DMK_PX_PREVIEW",
-                *(["-DMK_PX_LIVE"] if live else []),
+                *(["-DMK_PX_LIVE","-DMK_PF_LIVE"] if live else []),
                 "-fms-extensions",
                 "-DIMGUI_USE_WCHAR32",
                 "-I" + str(overlay),

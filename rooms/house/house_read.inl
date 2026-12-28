@@ -211,6 +211,9 @@ bool mkEffects(mewkit::Id address,mewkit::Effects& out){
     for(auto p=v[0];p<v[1];p+=40){
         std::string key;double val;
         if(!roomcats::ReadNarrowString(p,key)||!mkRead(p+32,val)||!std::isfinite(val)||std::abs(val)>100000)return false;
+#ifdef MK_PF_LIVE
+        out.observe(key,val);
+#endif
         if(key=="Comfort")out.comfort+=val;
         if(key=="Stimulation")out.stim+=val;
         if(key=="Health")out.health+=val;

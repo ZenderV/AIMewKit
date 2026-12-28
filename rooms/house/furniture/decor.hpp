@@ -7,6 +7,9 @@ struct Model {const char* title;Effects value;bool rare,food;const char* shape;}
 inline const std::map<std::string,Model>& catalog(){
     static const std::map<std::string,Model> items={
 #include "fittings.inl"
+#ifdef MK_PF_LIVE
+#include "pf_fixed.generated.inl"
+#endif
     };
     return items;
 }

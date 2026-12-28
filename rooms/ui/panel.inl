@@ -19,6 +19,9 @@ namespace { mewkit::px::PlayerStudy mkStudy; }
 #include "decor.hpp"
 #ifdef MK_PLAYER
 #include "player_furniture.hpp"
+#ifdef MK_PF_LIVE
+#include "player_pf.hpp"
+#endif
 #endif
 #include "today.inl"
 #include "today_ui.inl"

@@ -53,6 +53,13 @@ for old,new in [
     g.libido = Field<double>(bytes,0xBB8);
     g.lover = Field<std::int64_t>(bytes,0xBC8);
     g.affection = Field<double>(bytes,0xBD0);
+#ifdef MK_PF_LIVE
+    g.rival=Field<std::int64_t>(bytes,0xBD8);
+    g.hostility=Field<double>(bytes,0xBE0);
+    g.aggression=Field<double>(bytes,0xBE8);
+    g.hungry=(Field<unsigned>(bytes,0xBF8)&4)!=0;
+    for(int i=0;i<14;++i)g.pfParts[i+1]=Field<int>(bytes,0x90+i*0x54);
+#endif
     g.preferenceSex = Field<int>(bytes,0x5C);
     g.mateCharm = MateCharm(data);
     g.retired = (Field<unsigned>(bytes,0xBF8)&2)!=0;
@@ -115,6 +122,9 @@ for old,new in [
         g.keys.insert(key);
     }'''),
  ('        (bad ? out.bad', '''        const auto mkPart=NormalizePart(unsigned(key));
+#ifdef MK_PF_LIVE
+        if(mkPart==10)g.pfParts[0]=std::int32_t(key>>32);
+#endif
         g.markPart(std::string("M/")+Category(mkPart)+"/"+std::to_string(std::int32_t(key>>32)),mkPart);
         (bad ? out.bad'''),
  ('            bool positive_mutation = false;', '''            ++g.slots;

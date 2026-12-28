@@ -28,6 +28,9 @@ bool mkArrangeFurniture(ULONGLONG now){
     auto scan=decor::read(s,world,reader);
     if(!scan.valid||!scan.stock.valid||scan.waste){
         if(settling())return true;
+#ifdef MK_PF_LIVE
+        if(run.pf.started())return stop("家具清单或位置有变化，已停止布置，请核对房间和抽屉");
+#endif
         if(!run.checkFurniture)return skipRest("房间家具或抽屉暂不可读");
         Log("MK_FURN scan valid="+std::to_string(scan.valid)+" drawer="+std::to_string(scan.stock.valid));
         return stop("家具或抽屉状态未能核实。可在锁猫面板关闭自动摆家具后重试");
@@ -53,6 +56,9 @@ bool mkArrangeFurniture(ULONGLONG now){
         }
         next.items.push_back(i);
     }
+#ifdef MK_PF_LIVE
+#include "player_pf_apply.inl"
+#else
     if(run.checkFurniture){
         const auto& prev=f::job;
         auto outcome=f::reconcile(prev,next);
@@ -126,6 +132,7 @@ bool mkArrangeFurniture(ULONGLONG now){
     controller.updated=controller.stableSince=0;g_last_poll=0;
     f::phase=f::Queued;
     return true;
+#endif
 #endif
 }
 #endif

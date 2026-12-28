@@ -2,10 +2,7 @@
 import csv
 import re
 import struct
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-DATA = ROOT / 'local/data'
+from sim.home.core.catalog import DATA
 KEYS = 'Comfort Stimulation Health Evolution Appeal FoodStorage BreedSuppression FightRisk FightBonusRewards'.split()
 
 def catalog():
@@ -16,6 +13,11 @@ def catalog():
     items = {}
     for key, body in re.findall(r'^(\w+)\s*\{([^{}]*)\}', raw, re.M):
         if re.search(r'\bremoved\s+true', body):
+            continue
+        if key.startswith('special_') and key not in {
+            'special_foodbox', 'special_appealidol', 'special_comfortidol', 'special_evolutionidol',
+            'special_fightidol', 'special_healthidol', 'special_stimulationidol', 'special_suppressoridol'
+        }:
             continue
         fields = {k: int(v) for k, v in re.findall(r'^\s*(\w+)\s+(-?\d+)\s*$', body, re.M) if k != 'set'}
         assert fields and fields.keys() <= set(KEYS), key
@@ -28,7 +30,7 @@ def catalog():
 def load_shapes():
     data = (DATA / 'furniture_info.data').read_bytes()
     version, size = struct.unpack_from('<II', data)
-    assert (version, size) == (1, 634)
+    assert (version, size) == (1, 647)
     offset = 8
     result = {}
     for _ in range(size):

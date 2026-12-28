@@ -27,11 +27,37 @@ def catalog():
 
 def generate(emit):
     records=catalog()
-    reader=(data.parents[1]/'build/dev/RoomCatList/src/trait_catalog.generated.hpp').read_text(encoding='utf8')
+    from rooms.generators.assets import host
+    path=host/'src/trait_catalog.generated.hpp'
+    reader=path.read_text(encoding='utf8')
     native={f'M/{k}/{n}' for k,n in re.findall(r'\{"(\w+)", (-?\d+), (?:false|true), "',reader)}
     # The host can have negative IDs represented as -2, not unsigned integers.
-    if len(native)!=760 or native!=set(records):
+    if len(native)!=761 or native!=set(records):
         raise ValueError('Mutation catalog differs from the pinned reader')
+    # Player decision values are frozen at 0.1.11. The standalone core uses catalog().
+    del records['M/mouth/329']
+    records['M/mouth/328']=(7,0,0,0,0,0,0,0,0,0,1)
+    # The host reader has a second stat table. Keep its flags and deltas consistent.
+    replacements={
+        '"mouth", 328,': (5, 2, 0),
+        '"Boils",': (5, -1, -2),
+        '"Declawed",': (0, -2, -3),
+        '"FelineAids",': (4, -1, 0),
+    }
+    result=[]
+    for line in reader.splitlines(keepends=True):
+        if line.startswith('    {"mouth", 329,'):
+            continue
+        for key,(index,current,previous) in replacements.items():
+            if line.startswith('    {'+key):
+                start=line.rindex('{')+1
+                end=line.index('}',start)
+                stats=list(map(int,line[start:end].split(',')))
+                assert len(stats)==7 and stats[index]==current
+                stats[index]=previous
+                line=line[:start]+', '.join(map(str,stats))+line[end:]
+        result.append(line)
+    path.write_text(''.join(result),encoding='utf8')
     emit_values(records,emit)
 
 

@@ -11,7 +11,9 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from rooms.generators.skills import read, load, data, root, destinations, positive
-from shared.gpak import DEFAULT, directory
+from shared.gpak import directory
+from distribution.dev_game import GAME
+DEFAULT = GAME / 'resources.gpak'
 
 def fixed_spawns(raw):
     # Version, map dimensions, layer, object count, reserved fields, tile dimensions.
@@ -135,9 +137,13 @@ def study():
         assert routes[key]['chapter']==i and routes[key]['area']==title
     return routes
 
-def generate(emit):
+def generate(emit, *, player=False):
     rows=[]
     for key,v in sorted(study().items(),key=lambda item:(item[1]['chapter'],item[0])):
+        if player and key=='lab':
+            reasons=sorted({desc for record in v['evidence'].values()
+                            for desc,(_,_,flag) in record.items() if flag&1})
+            v=dict(v, emphasis=1, reasons=reasons)
         cells=[key,v['chapter'],v['area'],'、'.join(v['bosses']),v['emphasis'],'、'.join(v['reasons'])]
         rows.append('{'+','.join(json.dumps(c,ensure_ascii=False) for c in cells)+'},')
     emit('routes.inl','\n'.join(rows))

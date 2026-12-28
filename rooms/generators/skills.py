@@ -9,7 +9,7 @@ from functools import lru_cache
 root=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(root))
 from shared.gon import parse
-data=root/'local/data'
+from sim.home.core.catalog import DATA as data
 
 def read(file):
     return parse((data/file).read_text(encoding='utf-8-sig'))
@@ -74,10 +74,12 @@ def load():
     return names,classes,skills
 
 @lru_cache(None)
-def equipment():
+def equipment(player=False):
     names=load()[0]
     items=defaultdict(dict)
     for p in sorted((data/'items').glob('*.gon')):
+        if player and p.name.startswith('new_'):
+            continue
         for f in read(p):
             if len(f.path)==2:
                 items[f.path[0]][f.path[1]]=f.value.strip('"')
@@ -187,10 +189,16 @@ def training():
     assert len(gates)==60 and len(pools)==1078 and len(events)==9
     return pools,gates,events,labels
 
-def generate(emit):
+def generate(emit, *, player=False):
     names,classes,skills=load()
     encoded=lambda x:json.dumps(x,ensure_ascii=False)
-    gear,locks=equipment()
+    gear,locks=equipment(player)
+    if player:
+        # Preserve the 0.1.11 combat tags without modifying load()'s cached result.
+        skills=dict(skills)
+        for key in ('A/HOGRUSH2','A/PUSHMOVE2','A/PUSHTHROUGH2'):
+            title,owner,_=skills[key]
+            skills[key]=(title,owner,8)
     emit('destinations.inl','\n'.join('{'+str(idx)+',{'+encoded(title)+','+str(gold)+'}},'
              for idx,(_,title,gold) in sorted(destinations().items())))
     special,signatures,aliases=strays()

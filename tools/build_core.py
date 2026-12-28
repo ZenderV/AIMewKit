@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from distribution.dev_game import GAME
+from tools.build import compiler_env
 from rooms.source_tree import include_args
 from sim.home.core.catalog import DATA, ROOT, catalog
 from tools.prepare_sim import PACK_HASH, prepare
@@ -74,6 +75,7 @@ def compiler(zig):
 def build(game, host, zig, rules_only=False):
     if not __debug__:
         raise ValueError("Please enable Python assertions")
+    os.environ.update(compiler_env())
     cmd = compiler(zig)
     if rules_only:
         OUT.mkdir(exist_ok=True, parents=True)

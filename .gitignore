@@ -5,6 +5,7 @@
 !/.gitattributes
 !/.githooks/pre-commit
 !/README.md
+!/requirements-build.txt
 !/LICENSE
 !/docs/PLAYER.md
 !/docs/BUILD.md

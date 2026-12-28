@@ -6,15 +6,13 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from rooms.source_tree import headers
-from rooms.generators.assets import host, here
-import subprocess, re
+from rooms.generators.assets import host
+import re
+from sim.home.core.catalog import DATA
 from rooms.generators.skills import generate
 from rooms.generators.traits import generate as generate_traits
 from rooms.generators.routes import generate as generate_routes
 
-sha='66292cf741f69efed7a7c9a1f694b21981cbff67'
-if subprocess.check_output(['git','rev-parse','HEAD'],cwd=host,text=True).strip()!=sha:
-    raise RuntimeError('RoomCatList revision mismatch')
 src=host/'src'
 out=host/'build'
 def emit(name,body):
@@ -133,13 +131,13 @@ const mewkit::Genes* mewkit::genes(Id id,Id revision){
 }
 '''
 emit('mk_details.cpp',reader)
-pools=(here.parent/'local/data/passive_pools.gon').read_text(encoding='utf8')
+pools=(DATA/'passive_pools.gon').read_text(encoding='utf8')
 ids=re.search(r'(?m)^diseases\s*\[([^\]]+)\]',re.sub(r'//[^\n]*','',pools)).group(1).split()
 if len(set(ids))!=22 or not all(re.fullmatch(r'\w+',i) for i in ids):raise RuntimeError("disease pool changed")
 emit("diseases.inl",','.join('"'+key+'"' for key in ids))
-generate(emit)
+generate(emit, player=True)
 generate_traits(emit)
-generate_routes(emit)
+generate_routes(emit, player=True)
 from rooms.generators.furniture import catalog as furniture_catalog, load_shapes, grids
 import json
 fittings=[]
@@ -158,7 +156,7 @@ for grid in grids():
     maps.append('{%d,%d,"%s"},'%(width,height,tiles))
 emit('grids.inl','\n'.join(maps))
 from rooms.generators.favor_tables import generate_favor
-for name,body in generate_favor(here.parent/'local/data/npc_favor_unlocks.gon').items():
+for name,body in generate_favor(DATA/'npc_favor_unlocks.gon',beta=True).items():
     emit(name,body)
 sidebar=(src/'native_sidebar.cpp').read_text(encoding='utf8')
 for old,new in [

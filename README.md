@@ -57,7 +57,17 @@ python -B -X utf8 -m sim.home serve --open
 | [tests](tests/) · [tools](tools/) | 离线测试与提交前检查 |
 | [sim](sim/) · [研究数据](docs/evidence/px121.csv) | 家园模拟器、实验界面、匿名逐轮结果 |
 
-[离线编译](docs/BUILD.md#离线构建)支持无游戏的规则测试，以及仅需当前版本游戏数据的共享繁育核心预览。生成可安装的插件 DLL 还需要 Windows 宿主和历史兼容校验输入。仓库不分发游戏资源、可执行文件、存档或私人回放。
+## 从源码构建玩家版
+
+在 Windows x64 上安装 Git、Python 3.13，确认系统有 .NET Framework 4.x 编译器。克隆仓库后，在根目录执行以下命令，将示例路径换成本机 Steam Build 27561992 的目录。
+
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+.\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --test
+~~~
+
+首次构建自动获取固定版本的依赖，只读取本机的 `Mewgenics.exe` 和 `resources.gpak`。输出 `releases/MewKit-v0.1.11.zip`。`--test` 会在临时目录执行安装与卸载，不启动游戏。详见[完整构建、离线重建与开发预览](docs/BUILD.md)。
 
 ## 问题反馈
 

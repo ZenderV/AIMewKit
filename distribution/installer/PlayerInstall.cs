@@ -7,11 +7,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
 
-// Built by package_player.py. The only game data in this program is a sidebar delta.
+// Built by distribution.package_portable. The only game data in this program is a sidebar delta.
 class PlayerInstall {
     const string GameHash = "@GAME@", BaseHash = "@BASE@", SideHash = "@SIDE@";
     const string Title = "养猫助手 v0.1.11";
     static readonly string[] Files = { @FILES@ };
+    static readonly string[] Previous = { @PREVIOUS@ };
     static readonly string[] Expected = { @EXPECTED@ };
     static readonly string[] Changes = { @CHANGES@ };
     static string Hash(byte[] data) {
@@ -101,13 +102,8 @@ class PlayerInstall {
             if(File.Exists(dest)){
                 string old=Hash(File.ReadAllBytes(dest));
                 if(old==Expected[i])continue;
-                if(rel==@"mods\RoomCatList\RoomCatList.dll"&&
-                    (old=="39862a2ea2fb630a5e7bb4cc71bb4f5efa878ff69bfd73b6140414bff9d3086a"||
-                     old=="638a586cabbde211c39b3bbddd34881dffc0deaab70ce1dc4a555ac57fa6bcb7"||
-                     old=="cd282225c7212444a6c7a44f13cbc69eb9bd78d6cfc25e2de9d8dc1381d0bd00"||
-                     old=="540c377893c09e9e257c1424da8be3889e7f71b33fa7b4c0b37faef055da1102"||
-                     old=="870d5ddc2e607685101ae384524f82bac76556354100aba139ef604dffb9b06e"||
-                     old=="d0dbac4d4f0fa1ed35861ebe3469f793555e460aeaadd9f8e6f24b2475df09b8")){
+                if(rel==@"mods\MewKitPantry\MewKitPantry.dll"&&old=="@OLD_PANTRY@")continue;
+                if(rel==@"mods\RoomCatList\RoomCatList.dll"&&Array.IndexOf(Previous,old)>=0){
                     upgrade=i;previous=old;continue;
                 }
                 // Keep the player's existing, verified stock two-mod load order.

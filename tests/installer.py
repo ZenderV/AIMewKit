@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tempfile import TemporaryDirectory
+from distribution.dependencies import LOADER_DLL
 from distribution.package_portable import game,archive as player_zip,name,build,room,pantry,sidebar,NEW,sha
 import shutil,subprocess,zipfile,os
 
@@ -33,11 +34,18 @@ with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
     run(False)
     assert not (target/'mods').exists() and conflict.read_bytes()==b'other'
     conflict.unlink()
+    # A corrupted payload must fail before any destination file is written.
+    payload=path/name/'files'/pantry
+    original=payload.read_bytes()
+    payload.write_bytes(b'invalid')
+    run(False)
+    assert not (target/'mods').exists() and not conflict.exists()
+    payload.write_bytes(original)
     run(True)
     assert sha((target/sidebar).read_bytes())==NEW
     assert (target/room/'RoomCatList.dll').read_bytes()==(build/'RoomCatList.dll').read_bytes()
-    assert (target/pantry).read_bytes()==(game/pantry).read_bytes()
-    assert conflict.read_bytes()==(game/'version.dll').read_bytes()
+    assert (target/pantry).read_bytes()==(build/'MewKitPantry.dll').read_bytes()
+    assert sha(conflict.read_bytes())==LOADER_DLL
     assert b'Logging=0' in (target/'chainloader.ini').read_bytes()
     for notice in ('AIMewKit','RoomCatList','Dear-ImGui','MewUI-API','Mewjector'):
         assert b'Permission is hereby granted' in (target/room/'licenses'/(notice+'.txt')).read_bytes()
@@ -69,9 +77,9 @@ with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
     remove(False)
     assert dll.read_bytes()==b'unrecognized room mod' and side.exists() and supply.exists()
     dll.write_bytes(before)
-    backups={b.name:b.read_bytes() for b in dll.parent.glob('*.before-0111-*.bak')}
     remove()
     assert not any(f.exists() for f in (dll,conflict,side,supply,cfg))
+    assert {f for f in target.rglob('*') if f.is_file()}=={exe,archive,log,settings}
     remove()
     run(True)
     other=target/'mods'/'另一个Mod'/'Another.dll'

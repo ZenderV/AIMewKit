@@ -35,7 +35,21 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --shared-preview --test
 ~~~
 
-输出在 `build/beta-27561992/player-0.2.0-dev.1/`，不会打包进玩家版。合成家园测试检查阶段切换、资料缺失、锁猫、日期回退和切档。共享核心只记录差异，原玩家版按钮仍然可以执行实际操作。
+输出在 `build/beta-27561992/player-0.2.0-dev.2/`，不会打包进玩家版。合成家园测试检查阶段切换、资料缺失、锁猫、日期回退和切档。共享核心只记录差异，原玩家版按钮仍然可以执行实际操作。
+
+### 单独构建家具规划器
+
+安装前述构建依赖后运行第一条命令即可编译并测试原生模块。第二、三条命令用本人持有的游戏资源验证模拟器的实际占格、支撑、阁楼扩容与重复布置。
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -m tools.build_furniture --test
+.\.venv\Scripts\python.exe -B -m tools.prepare_sim --game "D:\Games\Mewgenics"
+.\.venv\Scripts\python.exe -B -m tests.furniture_sim
+~~~
+
+首次构建取回[固定的 HiGHS 源码](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4)。后续可加 `--offline` 使用本地检出。求解器静态链接，运行原生规划无需 Python 或 SciPy。保留输出目录下的 `HiGHS-notices.txt`。仅开发预览和独立测试需要此依赖。
+
+单独构建输出 `build/puref/puref.dll`。预览构建把同一个原生对象链接进 `RoomCatList.dll`，并在预览目录输出独立测试用 `puref.dll`。测试仅加载独立库。游戏中的布置按钮仍调用旧版执行流程。不要将独立测试库安装到游戏。
 
 ## 源码检查
 

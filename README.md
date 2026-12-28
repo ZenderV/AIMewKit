@@ -60,7 +60,7 @@ v0.1.11 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AI
 | 版本 | 用途 |
 | --- | --- |
 | **v0.1.11** | 玩家版。安装、升级和卸载说明均对应此版本 |
-| **0.2.0-dev.1** | 开发预览。可在相同家园快照上比较 pureX 1.2.1 与现有方案。共享核心只记录差异，实际操作仍由 v0.1.11 执行 |
+| **0.2.0-dev.2** | 开发预览。保留 pureX 1.2.1 只读对照，加入[原生 pureF 家具规划与离线测试](docs/BUILD.md#开发预览)。游戏内操作仍由 v0.1.11 执行 |
 
 ## 模拟器与算法
 
@@ -112,5 +112,6 @@ AIMewKit 的原创代码和文档采用 [MIT](LICENSE) 许可。感谢以下项�
 | [MewUI API](https://github.com/Pseudonym-Tim/mewgenics-ui-api) | [Pseudonym_Tim](licenses/MewUI-API.txt) |
 | [Mewjector](https://github.com/githubuser508/mewjector) | [Mewjector Contributors](licenses/Mewjector.txt) |
 | [Dear ImGui](https://github.com/ocornut/imgui) | [Omar Cornut](licenses/Dear-ImGui.txt) |
+| [HiGHS](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4) | 仅开发构建使用。构建时随 DLL 生成 `HiGHS-notices.txt` |
 
 Mewgenics 的名称、游戏程序、原始素材和游戏提取内容归各自权利人所有，不在本项目 MIT 授权范围内。

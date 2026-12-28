@@ -1,0 +1,59 @@
+"""Synthetic host packets only. Never load a game DLL in the test process."""
+
+import ctypes
+from pathlib import Path
+
+
+def room(width=3, height=2, *, now=0, invalid=0, pieces="0", blocked=False, name="Attic"):
+    grid = "".join(
+        "2" if blocked or x in (0, width + 1) or y in (0, height + 1) else "0"
+        for y in range(height + 2)
+        for x in range(width + 2)
+    )
+    return f"{name} {width} {height} {grid} {invalid} {pieces} 0 0 0 {now} 0 0 0 0 0 0 0 0 -1"
+
+
+def item(name="chair", *, special=0, appeal=1, stock=1, batch=1, support=-1):
+    return f"{name} {special} 0 0 0 {appeal} 1 0 0 1 1 0 {support} {stock} {batch}"
+
+
+def verify(path):
+    lib = ctypes.CDLL(str(path))
+    call = lib.aimewkit_puref
+    call.argtypes = [ctypes.c_char_p]
+    call.restype = ctypes.c_char_p
+
+    def plan(data, *items, mode):
+        packet = "\n".join([f"PF2 grow 0 {len(items)} 1", *items, data]).encode()
+        answer = call(packet)
+        assert answer == call(packet), "Non-deterministic plan"
+        rows = answer.decode().splitlines()
+        assert rows[0].split()[0] == mode, rows
+        return rows[5:]
+
+    # One shared appeal target (10). An existing stock item must stay put at 90%.
+    assert not plan(room(now=9), item(batch=0), mode="new")
+    assert plan(room(now=9), item(), mode="new") == ["Attic chair 1 1"]
+    assert plan(room(now=8), item(stock=2, batch=0), mode="global") == ["Attic chair 1 1", "Attic chair 2 1"]
+    assert not plan(room(now=10), item(stock=0, batch=0), mode="new")
+    assert not plan(room(), item(special=1), mode="new")
+    assert plan(room(), item(), mode="global") == ["Attic chair 1 1"]
+    assert not plan(room(blocked=True), item(), mode="global")
+    assert not plan(room(1, 1), item(support=0), mode="global")
+    assert not plan(room(invalid=1), item(), mode="skip")
+    # Ambiguous special anchors, duplicate occupancy and suspended furniture.
+    assert not plan(room(invalid=2, pieces="1 1 1 1"), item(), item("statue", special=1), mode="skip")
+    assert not plan(room(pieces="2 0 1 1 0 1 1", now=2), item(), mode="skip")
+    assert not plan(room(pieces="1 0 1 2", now=1), item(), mode="skip")
+    for size in [(18, 5), (35, 9)]:
+        assert plan(room(*size), item(), item("statue", special=1, appeal=100), mode="global") == [
+            "Attic chair 1 1"
+        ]
+    assert call(None).startswith(b"error ")
+    assert call(b"PF2 unstable 0 0 1").startswith(b"error ")
+    assert call(b"PF2 grow 0 1 1").startswith(b"error ")
+    print("pureF native boundary, inventory, geometry and deterministic replay passed")
+
+
+if __name__ == "__main__":
+    verify(Path(__file__).resolve().parents[1] / "build/puref/puref.dll")

@@ -23,7 +23,7 @@ from tools.build import compiler_env
 
 out=root/f'build/beta-{build}'
 preview='--shared-preview' in sys.argv
-package=out/('player-0.2.0-dev.1' if preview else 'player-0.1.11')
+package=out/('player-0.2.0-dev.2' if preview else 'player-0.1.11')
 work=package/'overlay'
 objects=package/'obj'
 site=SITES.__getitem__
@@ -125,13 +125,17 @@ def compile_beta():
              '-Ivendor/mew-ui-api/src/native','-c',src,'-o',dest],name+'.log')
         print(name,flush=True)
         return dest
+    furniture=[]
+    if preview:
+        from tools.build_furniture import build as build_furniture
+        furniture=build_furniture(package, offline='--offline' in sys.argv)
     names='mew_ui_api pantry mod mk_sidebar game_reader mk_actions mk_details room_labels cat_moves native_moves cat_actions gamepad_input newborn_plan adult_plan newborn_batch ui_skin_data'.split()
     with ThreadPoolExecutor(4) as pool:
         gui_job=pool.submit(compile_imgui,zig,host)
         obj=list(pool.map(compile_one,names))
         gui=gui_job.result()
     run(['cc','-shared','-s',*obj[:2],'-luser32','-lcomctl32','-o',package/'MewKitPantry.dll'],'pantry-link.log')
-    run(['c++','-shared','-O1','-fno-sanitize=all','-s',obj[0],*obj[2:],*gui,'-lopengl32','-lgdi32','-luser32','-limm32','-ldwmapi','-o',package/'RoomCatList.dll'],'link.log')
+    run(['c++','-shared','-O1','-fno-sanitize=all','-s',obj[0],*obj[2:],*gui,*furniture,'-lopengl32','-lgdi32','-luser32','-limm32','-ldwmapi','-o',package/'RoomCatList.dll'],'link.log')
     for name in ('RoomCatList.dll','MewKitPantry.dll'):
         # The installer identifies its own builds by digest. Do not let link time
         # alone turn a rebuild into a conflicting plugin. Only our two unsigned outputs.

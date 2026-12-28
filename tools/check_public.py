@@ -20,7 +20,11 @@ RULES = {
     "Windows account": re.compile(r"(?i)\bS-1-5-21-(?:\d+-){3}\d+"),
     "account save path": re.compile(r"(?i)(?<!\d)\d{7,17}[\\/]+saves[\\/]"),
     "private key or token": re.compile(
-        r"-----BEGIN (?:\w+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-|AKIA)[\w-]{16,}"
+        # The C API spells these function names with an embedded ghs_ prefix.
+        # Only exempt the exact five call expressions, never arbitrary token suffixes.
+        r"-----BEGIN (?:\w+ )?PRIVATE KEY-----|"
+        r"(?!(?<=Hi)ghs_(?:set(?:Int|Bool|Double|String)OptionValue|getObjectiveValue)\()"
+        r"(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-|AKIA)[\w-]{16,}"
     ),
     "embedded credentials": re.compile(
         r'(?i)(?:https?|ssh)://[^/\s@]+@|(?:api[_-]?key|password|access[_-]?token|secret[_-]?key)\s*[:=]\s*["\x27][^"\x27\r\n]{8,}'

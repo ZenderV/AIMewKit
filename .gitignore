@@ -20,6 +20,7 @@
 !/distribution/installer/手动安装指南.txt
 !/distribution/installer/生成侧栏.html
 !/pantry/pantry.c
+!/rooms/furniture/puref.cpp
 !/rooms/**/*.hpp
 !/rooms/**/*.inl
 !/rooms/**/*.py

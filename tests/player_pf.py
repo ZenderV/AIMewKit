@@ -71,7 +71,7 @@ def host_fixture(overlay, work):
 def verify(overlay, archive=None, compare_sim=False):
     for source in [root/"rooms/player/player_status.hpp", root/"rooms/player/player_workflow.hpp",
                    *(root/"rooms/player").glob("player_pf*"),
-                   *((root/"rooms/furniture"/f"pf_{key}.hpp") for key in ("input","model","grid"))]:
+                   *((root/"rooms/furniture"/f"pf_{key}.hpp") for key in ("input","model","grid","pack"))]:
         if source.read_text("utf8") != (overlay/source.name).read_text("utf8"):
             raise RuntimeError(f"Rebuild --shared-player before testing {source.name}")
     with TemporaryDirectory(dir=root / "build") as folder:
@@ -101,4 +101,4 @@ if __name__ == "__main__":
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--sim", action="store_true")
     args = parser.parse_args()
-    verify(root / "build/beta-27561992/player-0.2.0-dev.3.5/overlay", args.archive, args.sim)
+    verify(root / "build/beta-27561992/player-0.2.0-dev.4/overlay", args.archive, args.sim)

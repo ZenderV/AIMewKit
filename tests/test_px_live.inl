@@ -10,9 +10,12 @@ enum class MKBatch { None, Rooms, Team, Admit };
 MKBatch executing=MKBatch::Rooms;
 Roster mk;
 std::map<Id,std::string> expected;
-struct {bool failed=false;} playerHouse;
+struct {
+    bool failed=false;
+    bool protectRetired(const RoomSnapshot&){return false;}
+} playerHouse;
 bool mkLiveOnly(){return false;}
-struct {bool preparing=false;} mkOriginCard;
+struct {bool preparing=false;bool trial()const{return false;}} mkOriginCard;
 struct PlayerClick {
     enum Mode {Arrange,Box} mode=Arrange;
     bool approved=false,waiting=false,cleaned=true,discard=false,inspectPending=false;
@@ -51,6 +54,13 @@ void Log(const std::string&){}
 #define MK_PANEL_TEST
 #include "player_checks.inl"
 #undef MK_PANEL_TEST
+World mkWorld(const RoomSnapshot&,bool){return world;}
+std::filesystem::path MKSettings(){return {};}
+void MKSave(){CHECK(false);}
+struct {
+    void bind(const std::filesystem::path&,const std::string&){}
+    void restorePure(World&,const Profiles&,int,bool){}
+} mkNights;
 #include "player_px_flow.inl"
 
 void observe(PlayerStudy& h,const RoomSnapshot& s,const Profiles& g,const World& w){

@@ -66,6 +66,11 @@ void mkUpdate(bool npc){
     preferences.grow=mewkit::lab::staged&&mewkit::lab::matched&&!mewkit::lab::fault&&
         mewkit::overnight::run.active()&&(mewkit::overnight::run.untilSeven()||preferences.complement);
 #ifdef MK_PX_LIVE
+    if(mkStudy.matches(g_snapshot,slotName,profileMenu)&&!clickRun.live.pinned&&
+       mewkit::px::validInputs(mkStudy,g_snapshot,profiles,world,profileMenu)&&mkStudy.activate(world))
+        mkLastRooms={};
+    if(mkStudy.record.history.active)for(auto& [key,room]:world.rooms)
+        if(room.sum.evolution>0)room.tenRoom=-1;
     if(mkUsesLivePlan()){
         mkLiveUpdate();
         if(clickRun.liveStatus!=MKLiveStatus::Ready){controller.updated=GetTickCount64();return;}

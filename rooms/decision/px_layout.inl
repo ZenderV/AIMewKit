@@ -49,7 +49,7 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
     bool tracking=false;
     if(singlePart&&(!full.empty()||w.crossed)){
         for(size_t i=0;i<ids.size();++i){
-            carries[i]=g.at(ids[i]).has(watchedPart);
+            carries[i]=decision.members ? decision.members->count(ids[i]) : g.at(ids[i]).has(watchedPart);
             tracking|=bool(carries[i]);
         }
     }
@@ -58,7 +58,7 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
     const bool sole=tracking&&std::count(carries.begin(),carries.end(),1)==1;
     // Before the first genetic full seven, protect a source and at most one
     // successor. Do not mark the entire family as carriers for ordinary scoring.
-    const bool earlyFocus=singlePart&&cfg.focus==px::twin&&full.empty()&&!w.crossed;
+    const bool earlyFocus=singlePart&&(decision.members||cfg.focus==px::twin)&&full.empty()&&!w.crossed;
     std::vector<bool> protectedHead;
     int earlyRescue=-1;
     if(earlyFocus){
@@ -70,7 +70,7 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
         }
         std::vector<int> heads;
         for(int i=0;i<int(ids.size());++i)
-            if(ids[i]!=previewVisitor&&g.at(ids[i]).has(cfg.focus))heads.push_back(i);
+            if(ids[i]!=previewVisitor&&(decision.members?decision.members->count(ids[i]):g.at(ids[i]).has(cfg.focus)))heads.push_back(i);
         auto rank=[&](int i){
             const auto& c=cats[i];
             const auto& v=g.at(ids[i]);
@@ -146,8 +146,34 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
             // Leave the sole donor pair alone when a 2/4/4 split fits.
             // Bound imbalance to two extra cats plus rounding. A crowded
             // or unsafe alternative still loses to using this room.
+            if(decision.multi&&decision.multi->advanced&&retain&&cats[i].age>=2){
+                const auto& group=*decision.multi;
+                auto pop=[](unsigned m){int n=0; for(;m;m&=m-1)++n;return n;};
+                for(auto j:winners){
+                    const auto& e=edges[j];
+                    if(at[e.i]!=k)continue;
+                    double original=pop(group.mask.at(ids[e.i]))+pop(group.mask.at(ids[e.j]));
+                    for(int mate:{e.i,e.j}){
+                        auto& x=*findCat(s,ids[i]);auto& y=*findCat(s,ids[mate]);
+                        auto& u=g.at(x.id);auto& v=g.at(y.id);
+                        if(!matchesPair(x,u,y,v)||!eligible(x,u))continue;
+                        auto f=kin.estimate(x.id,y.id);
+                        double mixed=pop(group.mask.at(x.id))+pop(group.mask.at(y.id));
+                        int strength=0;
+                        for(int d=0;d<7;++d)strength+=std::max(x.details.genetic[d],y.details.genetic[d])==7;
+                        double harm=(original-mixed)*.8+2.*(e.p.cover-strength);
+                        if(e.f>=0&&e.f<=.1&&(f<0||f>.10))harm+=4;
+                        if(f>=0&&f<=.1&&mixed>=original&&strength==7)harm-=2;
+                        cost+=std::clamp(harm,-2.,8.);
+                    }
+                }
+            }
             if(k==rescueRoom)cost+=decision.agingSource?100.:2.1;
             if(probe)cost-=4;
+            if(decision.multi&&r.tenRoom==1){
+                if(decision.multi->fragile.at(ids[i])||cfg.locked.count(ids[i]))cost+=1000;
+                else if(retain&&decision.multi->explore.at(ids[i])&&r.count<=4)cost-=4;
+            }
             if(cost<best){best=cost;to=k;}
         }
         if(to<0)return false;
@@ -194,6 +220,7 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
         mandatory.insert(a.guard.begin(),a.guard.end());
         mandatory.insert(a.tomorrow.team.begin(),a.tomorrow.team.end());
     }
+    if(decision.multi)mandatory.insert(decision.multi->essential.begin(),decision.multi->essential.end());
     mandatory.insert(a.homeSupport.begin(),a.homeSupport.end());
     for(int i=0;i<int(ids.size());++i){
         auto id=ids[i];
@@ -216,14 +243,23 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
         int i=number.at(decision.reserved);
         if(at[i]<0 && kept<budget && admit(i) && place(i,true))mandatory.insert(ids[i]);
     }
+
+    int regular=budget;
+    if(cfg.tenTargets&&cfg.trip==Options::Trip::Returned&&decision.multi&&decision.multi->advanced)
+        budget=std::min({regular+2,w.food,seats.total-returnCount(s,w)-2*seats.branches-1});
     while(kept<budget&&kept<int(ids.size())){
         int pick=-1;double best=-1e99;
         for(int i=0;i<int(ids.size());++i)if(at[i]<0){
             if(!admit(i))continue;
+            if(kept>=regular){
+                bool readyExtra=cfg.tenTargets&&decision.multi->fighter.at(ids[i])&&!g.at(ids[i]).retired;
+                if(!readyExtra)continue;
+            }
             // Open extra beds for succession, not for redundant high-F adults.
             if(deficit&&qualified>=2&&!cfg.comfortMax&&kept>=seats.base()&&
                !viableMate[i]&&!pure_stock::successor(sevens[i],cats[i].f,cats[i].healthy))continue;
             auto value=cats[i].reserve(cross,cleanSeats,supply,carries[i]);
+            if(decision.multi)value+=decision.multi->stock.at(ids[i]);
             if(inherited && cats[i].clean){
                 auto& lead=edges[winners.front()];
                 double l=kin.estimate(ids[i],ids[lead.i]), r=kin.estimate(ids[i],ids[lead.j]);
@@ -262,8 +298,8 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
         auto rank=[&](int i){
             auto& stats=findCat(s,ids[i])->details.genetic;
             int faults=cats[i].defects+int(g.at(ids[i]).slots>0);
-            return px_crew::reserveScore(carries[i]&&sevens[i]==7&&!faults,faults,
-                std::accumulate(stats.begin(),stats.end(),0),sevens[i],cats[i].age);
+            return std::make_pair(decision.multi?decision.multi->fighter.at(ids[i]):0,px_crew::reserveScore(carries[i]&&sevens[i]==7&&!faults,faults,
+                std::accumulate(stats.begin(),stats.end(),0),sevens[i],cats[i].age));
         };
         std::stable_sort(pool.begin(),pool.end(),[&](int i,int j){return rank(i)>rank(j);});
         for(int i:pool){
@@ -430,7 +466,9 @@ if(branch_policy::enabled(cfg)&&cfg.mateSkill.empty()&&cfg.quest.empty()&&
         for(auto& c:s.cats)if(!w.box.empty()&&c.location_key==w.box)a.team.push_back(c.id);
         if(!a.team.empty())a.squad=selectTeam({},a.team,a.cats,{},{},a.emphasis());
         if(a.team.empty()&&a.safe&&w.food>=kept&&(w.boss.empty()||w.countdown>1)){
+            if(cfg.trip==Options::Trip::Suggest){
 #include "px_dispatch.inl"
+            }
             a.squad=selectTeam({},a.team,a.cats,{},{},a.emphasis());
 #ifdef MK_PLAYER
             // The earlier general planner counted a different four-cat team.

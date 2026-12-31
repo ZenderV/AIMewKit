@@ -131,7 +131,13 @@ void playerSettings(float em){
     if(!preferences.confirmGive)ImGui::TextColored({.61f,.17f,.09f,1},"投送永久生效，想留下的猫请先锁定。");
     ImGui::EndDisabled();
     ImGui::Spacing();ImGui::TextWrapped("一键布置先清便、处理未锁定的遗体，再接新猫、摆家具和分房。处理遗体不会弹出投送确认。");
-    ImGui::TextWrapped("锁猫照常分房和繁育，不投送、不丢弃、不自动出征。可手动入箱。退休猫回家默认锁定，手动解锁后会记住。");
+    ImGui::TextWrapped("锁猫照常分房和繁育，不投送、不丢弃、不自动出征。可手动入箱。"
+#ifdef MK_PX_LIVE
+        "多变异阶段归队猫按普通猫留种，已有锁保留。"
+#else
+        "退休猫回家默认锁定，手动解锁后会记住。"
+#endif
+        "");
 #ifndef MK_PANEL_TEST
     if(auto plugin=GetModuleHandleW(L"MewKitPantry.dll")){
         using Control=int (__cdecl*)(int);
@@ -269,7 +275,11 @@ void playerRooms(float em,bool busy){
     if(!p.picks.empty()&&catButton("取消选择",-1)){p.picks.clear();p.notice.clear();}
     if(!busy&&p.picks.empty()){
         ImGui::Spacing();
+#ifdef MK_PX_LIVE
+        ImGui::TextWrapped("锁猫照常分房、繁育，可手动入箱。可点“已锁”解除。");
+#else
         ImGui::TextWrapped("锁猫照常分房、繁育，可手动入箱。退休猫默认锁定，可点“已锁”解除。");
+#endif
     }
     if(mk.running){
         ImGui::Text("移动中  %zu / %zu",mk.history.size(),mk.total);

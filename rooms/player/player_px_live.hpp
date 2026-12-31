@@ -1,5 +1,6 @@
 #pragma once
 #include "player_px_state.hpp"
+#include "px2_policy.hpp"
 
 // One actual household, one click. Execution, confirmation and receipts remain
 // in the host. Never keep a pointer to the planner's call-local Context.
@@ -9,7 +10,9 @@ struct PlayerGoal {
     std::set<std::string> goals;
     Progress progress;
     bool inherited=false;
-    PlayerGoal(const PlayerStudy& study,const Options& options):cfg(options),progress(study.record.progress()){
+    const History& history;
+    bool combined()const{return history.active&&(history.explore||!history.targets.goals.empty());}
+    PlayerGoal(const PlayerStudy& study,const Options& options):cfg(options),progress(study.record.progress()),history(study.record.history){
         const bool active=study.record.twins&&study.facts.carriers>0;
         cfg.focus=active?twin:"";
         if(active)goals.insert(twin);
@@ -22,9 +25,28 @@ struct PlayerGoal {
         w.transmittedParts.erase(twin);
         if(inherited)w.transmittedParts.insert(twin);
     }
-    Decision decide(const RoomSnapshot& s,const Profiles& genes,World w)const{
+    Decision decide(const RoomSnapshot& s,const Profiles& genes,World w,bool box=true)const{
         prepare(w);
-        return calculate(s,genes,std::move(w),cfg,goals,progress);
+        auto options=cfg;
+        const auto& sel=history.targets;
+        if(combined()){
+            options.tenTargets=sel.goals.size()==10;
+            options.trip=box?Options::Trip::Suggest:
+                history.returned==s.game_day?Options::Trip::Returned:Options::Trip::Stay;
+            if(options.trip==Options::Trip::Returned)options.pureExtra=0;
+            for(auto& [key,room]:w.rooms)room.tenRoom=room.sum.evolution>0?-1:0;
+            auto lab=history.explore?px2::explorationRoom(w):std::string{};
+            if(!lab.empty())w.rooms.at(lab).tenRoom=1;
+            bool production=px2::boostProduction(s,genes,w,options.tenTargets,
+                history.firstFullTrip>=0&&history.firstFullTrip<s.game_day);
+            auto result=px2::propose(s,genes,w,options,sel.goals,sel.inherited,progress,production);
+            if(!result.valid)return {};
+            return std::move(result.decision);
+        }
+        if(history.active)for(auto& [key,room]:w.rooms)
+            if(room.sum.evolution>0)room.tenRoom=-1;
+        px2::protectSources(s,genes,sel.goals,options);
+        return calculate(s,genes,std::move(w),options,goals,progress);
     }
 };
 
@@ -58,7 +80,7 @@ inline std::string householdKey(const PlayerStudy& study,const RoomSnapshot& s,c
                                 const World& w,const Options& cfg){
     std::ostringstream k;
     const auto& r=study.record;
-    k<<w.slot<<' '<<s.cat_database<<' '<<s.scene<<' '<<s.generation<<' '<<study.menu<<' '
+    k<<r.history.key()<<" | "<<w.slot<<' '<<s.cat_database<<' '<<s.scene<<' '<<s.generation<<' '<<study.menu<<' '
      <<s.game_day<<' '<<r.first<<' '<<r.pair<<' '<<r.twins<<' '<<r.seen<<' '<<r.inherited
      <<' '<<cfg.pureParty<<' '<<cfg.pureExtra<<' '<<cfg.minRoster<<' '<<cfg.allowBorrow
      <<' '<<cfg.confirmGive<<' '<<cfg.furnish<<' '<<w.food<<' '<<w.boss<<' '<<w.countdown;
@@ -73,6 +95,8 @@ inline std::string householdKey(const PlayerStudy& study,const RoomSnapshot& s,c
         const auto& g=genes.at(c.id);
         k<<' '<<g.seed<<' '<<c.details.revision<<' '<<g.dead<<' '<<g.retired<<' '<<g.banned
          <<' '<<g.gearKnown<<' '<<g.aging<<' '<<g.has(twin)<<' '<<c.parents.valid;
+        for(int part:g.pfParts)k<<" M"<<part;
+        k<<" "<<g.lover<<" "<<g.affection<<" "<<g.preferenceSex<<" "<<g.mateCharm<<" "<<g.fertility;
         for(auto p:c.parents.ids)k<<' '<<p;
         for(const auto& item:g.worn)k<<' '<<std::quoted(item);
     }
@@ -135,7 +159,7 @@ struct LivePlan {
         if(pinned){
             if(key!=identity||!located(s,placed))return LiveStatus::Changed;
         }else{
-            auto decision=PlayerGoal(study,cfg).decide(s,genes,w);
+            auto decision=PlayerGoal(study,cfg).decide(s,genes,w,box);
             auto& plan=decision.plan;
             if(!plan.complete||plan.remains||plan.incoming)return LiveStatus::NoPlan;
             // A verified single-sex household still needs the normal expedition
@@ -143,6 +167,9 @@ struct LivePlan {
             if(!plan.pure||!plan.pair.a||!plan.pair.b||plan.pureKeep.empty()){
                 if(!box||plan.pair.a||!noPair(s,genes))return LiveStatus::NoPlan;
             }
+            if(!study.record.history.targets.goals.empty()&&
+               !px2::preserves(s,genes,study.record.history.targets.goals,plan.pureKeep,
+                               study.record.history.active))return LiveStatus::NoPlan;
             origins.clear();
             for(const auto& cat:s.cats){
                 if(!plan.cats.count(cat.id))return LiveStatus::Waiting;

@@ -18,6 +18,7 @@
 #ifdef MK_PX_LIVE
 #include "player_px_live.hpp"
 #include "test_px_live.inl"
+#include "test_px2.inl"
 #endif
 #endif
 #include "test_px_preview.inl"

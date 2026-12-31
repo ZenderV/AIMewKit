@@ -6,23 +6,45 @@
             return stop("分房方案已变化，停止家具布置");
         auto path=pf::ledgerFile(MKSettings().parent_path(),slotName);
         auto actual=pf::index(next);
+        const auto& history=mkStudy.record.history;
+        auto labPath=path.parent_path()/("exploration-"+slotName+".txt");
         if(!work.started()){
             work.expected={slotName,pf::stageFor(s,world,mkStudy),s.game_day,int(world.rooms.size()),actual};
             auto old=pf::previous(path,work.expected);
-            if(!work.expected.due(old)){
+            if(history.active){
+                work.lab.load(labPath,work.expected);
+                work.review=work.lab.due(history);
+            }
+            const bool changed=history.active&&work.lab.generation!=history.targets.generation;
+            if(!work.review&&!changed&&!work.expected.due(old)){
                 run.furnished=true;
                 return false;
             }
             work.added=work.expected.added(old);
-            work.input=pf::packet(s,profiles,world,today,next,work.expected.stage,work.added);
-            run.flow.planning(now);
-            work.ticket=pf::worker.start(work.input);
-            return true;
+            auto demand=pf::demand(s,profiles,world,today,mkStudy,next,work.added);
+            work.input=demand.input;
+            if(work.review){
+                if(!history.explore)work.plan=pf::withdraw(demand,next,work.lab.owned.rows);
+                else if(work.placements<12)work.plan=pf::placeOne(demand,next,world);
+                if(!work.plan.steps.empty()){
+                    if(!pf::safeAfter(actual,work.plan.finalRows,s,world,run.live))
+                        return skipRest("进化家具调整会影响分房，保留现有布局");
+                    work.ready=work.labPlan=true;
+                }else{
+                    work.lab.enabled=history.explore;
+                    work.lab.reviewed=s.game_day;
+                }
+            }
+            if(!work.ready){
+                run.flow.planning(now);
+                work.ticket=pf::worker.start(work.input);
+                return true;
+            }
         }
         if(!work.ready){
             if(!pf::same(actual,work.expected.rows))return stop("规划期间家具已变化，请重新布置");
             if(pf::worker.busy())return true;
-            if(work.input!=pf::packet(s,profiles,world,today,next,work.expected.stage,work.added))
+            if(work.input!=pf::demand(s,profiles,world,today,mkStudy,next,work.added).input)
                 return stop("规划期间房间或猫咪资料已变化，请重新布置");
             work.plan=pf::preflight(work.input,pf::worker.take(work.ticket),next,work.added);
             run.flow.planned();
@@ -49,6 +71,12 @@
             if(action==f::Action::Accept){
                 run.moved.insert(prev.items[prev.index].record);
                 work.accepted();run.retriedDecor=false;
+                if(work.labPlan){
+                    const auto id=prev.items[prev.index].id;
+                    if(work.plan.mode=="explore")work.lab.owned.rows[id]=actual.at(id);
+                    else work.lab.owned.rows.erase(id);
+                    work.lab.save(labPath);
+                }
                 // A whole-house plan may span hundreds of UI ticks. Only a
                 // verified move renews the idle timeout, never waiting/retry.
                 run.flow.progress(now);
@@ -61,6 +89,16 @@
         if(work.complete()){
             if(!pf::same(actual,work.plan.finalRows)||!run.live.project(s,world,today))
                 return stop("最终布局或房效未通过复核，已停止布置");
+            if(work.labPlan){
+                if(work.plan.mode=="explore")++work.placements;
+                work.cursor=0;work.ready=work.labPlan=false;work.plan={};
+                controller.updated=controller.stableSince=0;g_last_poll=0;
+                return true;
+            }
+            if(history.active){
+                work.lab.generation=history.targets.generation;
+                work.lab.save(labPath);
+            }
             if(!same_day::write(path,work.expected.encode()))return stop("家具记录保存失败，请检查插件目录权限");
             run.furnished=true;
             return false;

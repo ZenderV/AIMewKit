@@ -1,17 +1,26 @@
 #pragma once
-// Developer preview only. Persist observations, never a proposed plan or a command.
+// Persist preferences and observations, never a proposed plan or a command.
 #include "nights.hpp"
+#ifdef MK_PX_LIVE
+#include "player_px_history.hpp"
+#endif
 
 namespace mewkit::px {
 struct BreedingRecord {
     int day=-1, first=-1, pair=-1, seen=-1, inherited=-1;
     bool twins=false;
     nights::Frame recent;
+#ifdef MK_PX_LIVE
+    History history;
+#endif
 
     Progress progress() const { return {first>=0,pair>=0}; }
 
     std::string encode(const std::string& slot) const {
         std::ostringstream out;
+#ifdef MK_PX_LIVE
+        if(!history.targets.slot.empty())out<<history.header();
+#endif
         out<<"PXHOME1 "<<slot<<" "<<day<<" "<<first<<" "<<pair<<" "<<twins<<" "
            <<seen<<" "<<inherited<<" "<<!recent.cats.empty()<<"\n";
         if(!recent.cats.empty())out<<recent.text();
@@ -24,6 +33,9 @@ struct BreedingRecord {
         std::istringstream in(raw);
         std::string tag,key;
         bool frame=false;
+#ifdef MK_PX_LIVE
+        if(raw.rfind("PXHOME2 ",0)==0&&!r.history.read(in,slot))return false;
+#endif
         if(!(in>>tag>>key>>r.day>>r.first>>r.pair>>r.twins>>r.seen>>r.inherited>>frame)||
            tag!="PXHOME1"||key!=slot||!same_day::valid(slot)||r.day<0||r.day>100000000)return false;
         for(int n:{r.first,r.pair,r.seen,r.inherited})if(n< -1||n>r.day)return false;
@@ -36,6 +48,10 @@ struct BreedingRecord {
             for(const auto& [id,row]:r.recent.cats)
                 if(!row.hits.empty()&&(row.hits.size()!=1||!row.hits.count(twin)))return false;
         }
+#ifdef MK_PX_LIVE
+        const auto& h=r.history;
+        if(h.returned>r.day||h.firstFullTrip>r.day||(h.active&&r.pair<0)||(h.prior.day>=0&&h.prior.day!=r.day))return false;
+#endif
         if(r.encode(slot)!=raw)return false;
         result=std::move(r);
         return true;
@@ -78,6 +94,10 @@ inline bool rosterFacts(const RoomSnapshot& s,const Profiles& genes,ReadParents 
         }
         const auto& v=it->second;
         if(v.dead)continue;
+#ifdef MK_PX_LIVE
+        key<<" V"<<c.id<<" "<<v.retired;
+        for(auto part:v.pfParts)key<<" "<<part;
+#endif
         if(!c.parents.valid)complete=false;
         auto& row=frame.cats[c.id];
         row.seed=v.seed;row.parents=c.parents.ids;row.room=resident?c.location_key:"-";
@@ -201,6 +221,34 @@ struct PlayerStudy {
         return true;
     }
 
+#ifdef MK_PX_LIVE
+    bool activate(const World& w){
+        if(!ready()||record.pair<0||record.history.active||w.slot!=slot||!w.effects||
+           !w.resources||w.rooms.size()<5||record.history.targets.slot!=slot)return false;
+        double capacity=0;
+        for(const auto& [name,room]:w.rooms)
+            capacity+=4+std::floor(std::max(0.,room.sum.comfort));
+        if(capacity<36)return false;
+        auto next=record;
+        next.history.active=true;
+        return store(next);
+    }
+    bool choose(const RoomSnapshot& s,const Profiles& g,const px2::Goals& goals,bool explore){
+        if(!matches(s,slot,menu))return false;
+        RosterFacts current;
+        auto unknown=[](Id,std::array<Id,2>&){return false;};
+        if(!rosterFacts(s,g,unknown,current,&facts)||current.key!=facts.key)return false;
+        auto next=record;
+        auto& h=next.history;
+        px2::Goals seen;
+        for(const auto& [part,ids]:px2::inventory(s,g))seen.push_back({part.first,part.second});
+        if(h.targets.goals!=goals)h.firstFullTrip=-1;
+        if(!h.targets.replace(slot,goals,seen))return false;
+        if(explore!=h.explore){h.explore=explore;++h.targets.generation;}
+        h.observe(s,g,facts.frame,next.day);
+        return store(next);
+    }
+#endif
     bool select(bool twins){
         if(!ready()||record.twins==twins)return false;
         auto next=record;
@@ -216,6 +264,12 @@ struct PlayerStudy {
         if(status!=Observation::Rewind||pending.empty())return false;
         BreedingRecord next;
         next.twins=record.twins;
+#ifdef MK_PX_LIVE
+        next.history.targets=record.history.targets;
+        next.history.targets.inherited.clear();
+        next.history.explore=record.history.explore;
+        ++next.history.targets.generation;
+#endif
         advanceRecord(next,facts,observedDay);
         return store(next);
     }
@@ -223,9 +277,9 @@ struct PlayerStudy {
     int observedDay=-1;
     template<class ReadParents>
     void poll(const RoomSnapshot& s,const Profiles& genes,const std::filesystem::path& folder,
-              const std::string& identity,Id generation,bool allowed,ReadParents read){
+              const std::string& identity,Id generation,bool allowed,ReadParents read,bool multi=false){
         const bool trusted=same_day::valid(identity)&&!folder.empty();
-        const auto path=trusted?folder/("breeding-"+identity+".txt"):std::filesystem::path{};
+        const auto path=trusted?folder/((multi?"breeding2-":"breeding-")+identity+".txt"):std::filesystem::path{};
         if(!allowed||!s.cat_database){*this={};return;}
         if(s.cat_database!=owner||generation!=menu||identity!=slot||path!=file||
            s.game_day<observedDay){
@@ -249,16 +303,35 @@ struct PlayerStudy {
         }
         if(!loaded){
             std::error_code ec;
-            if(std::filesystem::exists(file,ec)){
-                saved=same_day::read(file);
+            auto source=file;
+            if(multi&&!std::filesystem::exists(file,ec)){
+                if(ec){status=Observation::Damaged;return;}
+                source=folder/("breeding-"+identity+".txt");
+            }
+            if(std::filesystem::exists(source,ec)){
+                saved=same_day::read(source);
                 if(!BreedingRecord::decode(saved,slot,record)){
                     status=Observation::Damaged;return;
                 }
             }else if(ec){status=Observation::Damaged;return;}
+#ifdef MK_PX_LIVE
+            if(multi&&record.history.targets.slot.empty()){
+                auto& t=record.history.targets;
+                t.slot=slot;
+                if(record.twins){
+                    t.goals.push_back({2,759});
+                    if(record.inherited>=0)t.inherited.insert(1);
+                }
+                record.twins=false;record.seen=record.inherited=-1;record.recent={};
+            }
+#endif
             loaded=true;
         }
         if(s.game_day<record.day){status=Observation::Rewind;return;}
         auto next=record;
+#ifdef MK_PX_LIVE
+        if(multi)next.history.observe(s,genes,facts.frame,next.day);
+#endif
         advanceRecord(next,facts,s.game_day);
         store(next);
     }

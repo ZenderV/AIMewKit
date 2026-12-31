@@ -13,7 +13,7 @@ inline bool nurseryOK(const Capacity& n,bool disease,int remains=0){
            n.sum.health>=0&&(!disease||n.sum.health<=10)&&n.net()>=0;
 }
 inline bool compatible(const Capacity& cap,bool disease){
-    return cap.sum.risk<=0&&cap.sum.evolution==0&&cap.sum.health>=0&&(!disease||cap.sum.health<=10);
+    return cap.sum.risk<=0&&(cap.sum.evolution==0||(cap.tenRoom&&cap.sum.evolution>0))&&cap.sum.health>=0&&(!disease||cap.sum.health<=10);
 }
 inline int roomPlaces(const Capacity& cap,bool preserve){
     if(cap.count<0||!compatible(cap,preserve)||!std::isfinite(cap.sum.comfort)||cap.sum.comfort<0)return 0;

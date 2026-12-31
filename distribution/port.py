@@ -24,7 +24,7 @@ from tools.build import WINDOWS_X64, compiler_env
 out=root/f'build/beta-{build}'
 live='--shared-player' in sys.argv
 preview=live or '--shared-preview' in sys.argv
-package=out/('player-0.2.0-dev.3.5' if live else 'player-0.2.0-dev.3.1' if preview else 'player-0.1.12')
+package=out/('player-0.2.0-dev.4' if live else 'player-0.2.0-dev.3.1' if preview else 'player-0.1.12')
 work=package/'overlay'
 objects=package/'obj'
 site=SITES.__getitem__
@@ -110,7 +110,7 @@ def overlay(new,table):
     if live:
         from rooms.generators.player_pf import generate
         generate(work)
-        for name in ("pf_input.hpp", "pf_model.hpp", "pf_grid.hpp"):
+        for name in ("pf_input.hpp", "pf_model.hpp", "pf_grid.hpp", "pf_pack.hpp"):
             (work/name).write_bytes((root/"rooms/furniture"/name).read_bytes())
     (package/'addresses.json').write_text(json.dumps({hex(k):hex(v) for k,v in sorted(table.items())},indent=2))
 

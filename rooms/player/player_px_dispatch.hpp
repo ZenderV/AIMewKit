@@ -25,17 +25,6 @@ inline std::string dispatchKey(const RoomSnapshot& s,const Profiles& g,const Wor
     return key.str();
 }
 
-inline bool canDepart(const RoomSnapshot& s,const Profiles& g,const World& w,
-                      const Options& cfg,const Today& a,Id id){
-    auto c=findCat(s,id);
-    if(!c||!home(c->location_key)||!c->active||c->record_only||!c->details.valid||
-       c->details.age<2||!w.canBox.count(id)||cfg.locked.count(id)||!g.count(id)||
-       !a.cats.count(id)||a.cats.at(id).preserveDisease||!w.aura.count(id))return false;
-    const auto& v=g.at(id);
-    return v.complete&&v.seed&&v.seed!=UINT64_MAX&&!v.dead&&!v.retired&&!v.banned&&
-           !v.injuries&&!v.has("D/EternalYouth")&&v.gearKnown&&v.worn.empty();
-}
-
 // Only explicit parent loans and the no-pair starter exception need a
 // separate retained-census check. Never use this to re-rank a pureX team.
 struct LoanGuard {
@@ -189,6 +178,12 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
         if(int(a.team.size())!=n)return shortTeam();
     }
     if(int(a.team.size())>=a.housed)return refuse("出征后需要留有家猫，请调低人数。");
+    if(!goal.history.targets.goals.empty()){
+        auto stay=a.pureKeep;
+        for(auto id:a.team)stay.erase(id);
+        if(!px2::preserves(s,g,goal.history.targets.goals,stay,goal.history.active))
+            return refuse("需要保留选定变异的供体，请等待后备猫成年。");
+    }
     post=forecastBox(s,g,w,goal,a);
     if(!a.borrowed.empty()&&(!post.safe||!post.issue.empty()||post.added!=n||!post.main.a))
         return shortTeam();

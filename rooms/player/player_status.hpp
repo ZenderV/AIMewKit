@@ -23,13 +23,31 @@ inline const char* label(Stage stage){
 }
 inline std::string target(const px::PlayerStudy& study){
     const auto& r=study.record;
+    auto& h=r.history;
+    if(!h.targets.slot.empty()){
+        auto n=h.targets.goals.size();
+        return std::string(h.active?(h.explore?"持续探索":"后期稳定期"):r.pair>=0?"等待扩房":"全 7 开荒")+
+            " · 全 7"+(n?" + "+std::to_string(n)+" 项变异":"");
+    }
     return std::string(r.pair>=0?"已进入稳定期":r.first>=0?"寻找合格配对":"开荒")+
         (r.twins?(study.facts.carriers?" · 全 7 + 双头":" · 等待双头供体"):" · 全 7");
 }
 
 // Expedition quality excludes harmful parts and defects. Relatedness is a
 // breeding criterion, not a penalty on a fighter's displayed attributes.
-inline std::string teamQuality(const RoomSnapshot& s,const Profiles& genes,const Today& a){
+inline std::string teamQuality(const RoomSnapshot& s,const Profiles& genes,const Today& a,
+                               const px2::Goals* goals=nullptr){
+    if(goals){
+        int full=0,exact=0;
+        for(auto id:a.team){
+            auto c=findCat(s,id);
+            if(!c||!genes.count(id)||!genes.at(id).complete)return {};
+            if(genetic7(*c)!=7||!px2::acceptable(genes.at(id)))continue;
+            ++full;exact+=px2::completeSides(genes.at(id),*goals);
+        }
+        return "高质量全 7 "+std::to_string(full)+" 只"+
+            (goals->empty()?"":" · 其中全中目标 "+std::to_string(exact)+" 只");
+    }
     int twins=0,plain=0;
     for(auto id:a.team){
         auto c=findCat(s,id);

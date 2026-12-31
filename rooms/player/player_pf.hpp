@@ -1,5 +1,5 @@
 #pragma once
-#include "player_pf_replay.hpp"
+#include "player_pf_exploration.hpp"
 #include <future>
 
 extern "C" const char* aimewkit_puref(const char*) noexcept;
@@ -34,7 +34,10 @@ struct Run {
     Replay plan;
     size_t cursor=0;
     bool ready=false;
-    bool started()const{return ticket!=0;}
+    Exploration lab;
+    int placements=0;
+    bool review=false,labPlan=false;
+    bool started()const{return ticket!=0||ready;}
     bool complete()const{return ready&&cursor==plan.steps.size();}
     void accepted(){
         const auto& step=plan.steps.at(cursor);

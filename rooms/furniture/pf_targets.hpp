@@ -86,7 +86,7 @@ inline Problem targets(const Home& home) {
         }
         production+=room.kinship<=.1 && !missing && !gaps;
         bool single=home.stage=="single" && ((x.head==759)!=(y.head==759));
-        levels[s]=stimulation(gaps,missing,single && (!x.kind||!y.kind),x.defect||y.defect,room.kinship);
+        levels[s]=stimulation(gaps,missing,room.combined?room.transfer:single && (!x.kind||!y.kind),x.defect||y.defect,room.kinship);
         Tier rates=missing?Tier{.25,.35,.50}:gaps?Tier{.40,.60,.75}:Tier{.50,.75,.90};
         double last=0;
         for(int i=0;i<3;i++) {
@@ -94,7 +94,7 @@ inline Problem targets(const Home& home) {
             if(target+crowd<=fixed[c]+supply[C]) last=target;
             levels[c][i]=crowd+max(last,safety[i]);
         }
-        if(room.main || (single && home.carriers==1)) {
+        if(room.main || (room.combined?room.sole:single && home.carriers==1)) {
             reserve[c]=min(room.value[C],comfort(x.weight,y.weight,1)+crowd);
             reserve[s]=min(room.value[S],levels[s][1]);
             reserve[h]=min(room.value[H],levels[h][1]);
@@ -105,7 +105,7 @@ inline Problem targets(const Home& home) {
     // Reserve existing effects only after evaluating every room against the same inventory.
     for(int r=0;r<home.count();r++) if(priority[r]<=home.count()) {
         auto& z=home.rooms[r];
-        if(!z.main && !(home.stage=="single" && home.carriers==1 && (z.a.head==759||z.b.head==759))) continue;
+        if(!z.main && !(z.combined?z.sole:home.stage=="single" && home.carriers==1 && (z.a.head==759||z.b.head==759))) continue;
         for(int k=0;k<3;k++) {
             int i=home.key(r,k);
             double add=max(0.,reserve[i]-fixed[i]);

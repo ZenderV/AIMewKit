@@ -1,4 +1,6 @@
 #pragma once
+#include "assistant.hpp"
+#include "px_part_kind.hpp"
 #include "player_pf_stock.hpp"
 #include "player_px_live.hpp"
 #include "decor.hpp"
@@ -13,6 +15,7 @@ inline const Definition& definition(const std::string& key){
 }
 
 inline std::string stageFor(const RoomSnapshot& s,const World& w,const px::PlayerStudy& study){
+    if(study.record.history.active)return study.record.history.targets.goals.empty()?"stable":"single";
     bool full=study.record.first>=0||!w.priorFull.empty()||w.crossed;
     for(const auto& c:s.cats)if(home(c.location_key)&&genetic7(c)==7)full=true;
     if(study.record.twins&&study.facts.carriers&&(full||study.record.pair>=0))return "single";
@@ -28,13 +31,6 @@ inline double directed(const Cat& a,const Genes& x,const Cat& b,const Genes& y){
     check(v>=0&&std::isfinite(v),"unknown mate weight");
     return v;
 }
-inline int kind(int slot,int id){
-    static const char* names[]={"texture","body","head","tail","legs","legs","legs","legs",
-                                "eyes","eyes","eyebrows","eyebrows","ears","ears","mouth"};
-    auto name=std::string("M/")+names[slot]+"/"+std::to_string(id);
-    Genes g;g.keys.insert(name);
-    return birthDefects(g,true)?-1:partOf(name)?1:0;
-}
 inline void parent(std::ostream& out,const Cat& c,const Genes& x,const Cat& mate,const Genes& y,
                    double penalty){
     out<<" "<<directed(c,x,mate,y)*penalty<<" "<<x.pfParts[2]<<" "<<kind(2,x.pfParts[2]);
@@ -47,7 +43,7 @@ inline void parent(std::ostream& out,const Cat& c,const Genes& x,const Cat& mate
 }
 
 inline std::string packet(const RoomSnapshot& s,const Profiles& g,const World& w,const Today& a,
-                          const Job& job,const std::string& stage,const std::set<Id>& batch){
+                          const Job& job,const std::string& stage,const std::set<Id>& batch,const std::set<Id>* sources=nullptr){
     check(a.pure&&a.safe&&a.complete&&w.effects&&!w.rooms.empty(),"unverified house");
     std::map<std::string,int> stock,added,ids;
     std::map<std::string,std::vector<const Item*>> placed;
@@ -64,7 +60,7 @@ inline std::string packet(const RoomSnapshot& s,const Profiles& g,const World& w
         auto& v=g.at(c.id);
         check(c.details.valid&&v.complete&&!v.dead&&w.rooms.count(a.cats.at(c.id).target),"unknown resident");
         groups[a.cats.at(c.id).target].push_back(&c);
-        twins+=v.has(px::twin);++total;
+        twins+=sources?sources->count(c.id):v.has(px::twin);++total;
     }
     check(total==a.housed,"resident mismatch");
     std::ostringstream out;out.imbue(std::locale::classic());out<<std::setprecision(17);

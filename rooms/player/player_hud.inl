@@ -16,7 +16,18 @@ void mkDailyPoll(){
             mkStudy.poll(g_snapshot,profiles,folder,slotName,menu,allowed,
                 [](mewkit::Id id,std::array<mewkit::Id,2>& parents){
                     return roomcats::ReadParentIds(g_snapshot.cat_database+0x38,id,parents);
-                });
+                }
+#ifdef MK_PX_LIVE
+                ,true
+#endif
+            );
+#ifdef MK_PX_LIVE
+            if(!mkStudy.matches(g_snapshot,slotName,menu)||clickRun.mode)mkAvailability={};
+            else if(GetTickCount64()>=mkAvailability.next){
+                try{mkAvailability.refresh(menu);}catch(...){mkAvailability={};}
+                mkAvailability.next=GetTickCount64()+1000;
+            }
+#endif
         }catch(...){mkStudy={};}
     }
 #endif
@@ -103,6 +114,11 @@ void playerHud(){
         hint("手动分房、锁猫和设置");
         ImGui::EndDisabled();
     }
+#ifdef MK_PX_LIVE
+    if(!busy&&mkStudy.matches(s,slotName,profileMenu)&&mkAvailability.full&&
+       mkAvailability.party==preferences.pureParty&&GetTickCount64()<=mkAvailability.next+1000)
+        ImGui::TextColored({.65f,.95f,.74f,1},"当前目标可满配出征 · %d 只",preferences.pureParty);
+#endif
     finish(0);
     if(clickRun.waiting){
         const bool give=clickRun.mode==PlayerClick::Arrange;

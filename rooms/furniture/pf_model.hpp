@@ -58,7 +58,7 @@ struct Resident {
     bool defect=false;
 };
 struct Piece { int id, at; };
-struct Room {
+struct Room { bool transfer=false,sole=false,combined=false;
     string name, grid;
     int w=0,h=0,invalid=0;
     vector<Piece> pieces;

@@ -518,7 +518,12 @@ void MKRefresh(const roomcats::RoomSnapshot& s){
 #ifdef MK_PLAYER
     if(mkPersistent()&&mkPrefsValid&&!mkDate.paused()&&!mkOriginCard.preparing){
         bool changed=playerHouse.restore(s);
+#ifdef MK_PX_LIVE
+        // The per-save takeover state is loaded after the roster stabilizes.
+        if(changed)MKSave();
+#else
         if(playerHouse.protectRetired(s)||changed)MKSave();
+#endif
     }
 #endif
     for(auto& [id,g]:profiles)for(auto& [key,level]:g.skills)if(!catalog.count(key))

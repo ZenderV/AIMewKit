@@ -27,6 +27,7 @@ void testPxPreview(){
     testPxState(s,g,w,cfg,initial);
 #ifdef MK_PX_LIVE
     testPxLive(s,g,w,cfg);
+    testPx2(s,g,w,cfg);
 #endif
 #endif
     auto incomplete=s;

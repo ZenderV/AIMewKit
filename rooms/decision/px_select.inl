@@ -34,6 +34,12 @@
         budget=std::min(w.food,budget+std::min(2,room));
     }
     if(inherited)budget=std::min({w.food,seats.total-seats.branches-returnCount(s,w),std::max(budget,seats.base()+3)});
+    if(decision.multi&&decision.multi->advanced)
+        budget=std::min({budget+std::min(3,cfg.pureExtra),seats.total-seats.branches-returnCount(s,w),w.food});
+    if(decision.multi&&decision.multi->advanced){
+        int free=std::max(2,seats.branches*2+1);
+        budget=std::min(budget,std::max(2*seats.branches,seats.total-returnCount(s,w)-free));
+    }
     auto caps=base;
     std::vector<int> order(keys.size()),at(ids.size(),-1);
     std::iota(order.begin(),order.end(),0);
@@ -55,7 +61,7 @@
 #include "px_opening.inl"
     std::vector<int> winners;
     for(int k:order){
-        if(k==sample)continue;
+        if(k==sample||base[k].tenRoom==2)continue;
         if(kept+2>budget)break;
         int pick=-1;double best=-1e99;
         bool rescuing=false;
@@ -63,6 +69,7 @@
             const auto& e=edges[j];
             if(at[e.i]>=0||at[e.j]>=0)continue;
             int count=carries[e.i]+carries[e.j];
+            if(decision.multi&&base[k].tenRoom==1&&(decision.multi->fragile.at(ids[e.i])||decision.multi->fragile.at(ids[e.j])))continue;
             bool incomingPath=!winners.empty()&&transitionGuest(e);
             if(!(sole&&count)&&!incomingPath&&(!trial(e.i)||!trial(e.j)||(external(e.i)&&external(e.j))))continue;
             if(tracking&&!part.seated&&!count&&kept+2==budget)continue;
@@ -141,6 +148,44 @@
                 score=branch_policy::rescuePair(e.p,r,e.f,g.at(e.p.a),g.at(e.p.b),watchedPart);
                 if(decision.agingSource)score+=55*e.p.attempts(r.net())*e.p.litter+23*e.f;
             }
+            if(decision.multi&&decision.multi->advanced&&!rescue){
+                score*=.22;
+                auto& policy=*decision.multi;
+                bool fresh=external(e.i)||external(e.j);
+                unsigned mi=policy.mask.at(ids[e.i]),mj=policy.mask.at(ids[e.j]);
+                auto bits=[](unsigned m){int n=0;for(;m;m&=m-1)++n;return n;};
+                int ni=bits(mi),nj=bits(mj);
+                bool low=e.f>=0&&e.f<=.10;
+                if(winners.size()==2&&fresh&&low&&e.p.cover==7)
+                    score+=950+30*(ni+nj)+27*e.p.fixed;
+                if(winners.size()>=3&&low&&e.p.cover==7)
+                    score+=820+15*e.p.fixed+10*(ni+nj);
+                if(low&&(mi|mj)==policy.all&&e.p.fixed>=5)score+=190;
+                if(winners.size()==1&&low&&(ni+nj)>=8)
+                    score+=330;
+                if(low&&e.p.cover==7){
+                    // Predict the pedigree of a future child without sampling it.
+                    int best=0;
+                    for(int x=0;x<int(ids.size());++x){
+                        if(x==e.i||x==e.j||!cats[x].healthy||cats[x].age>=30)continue;
+                        double u=kin.estimate(ids[x],ids[e.i]),v=kin.estimate(ids[x],ids[e.j]);
+                        if(u<0||v<0||u+v>.20)continue;
+                        int score=bits(policy.mask.at(ids[x]))+sevens[x]-7;
+                        best=std::max(best,score);
+                    }
+                    if(best>=4&&ni+nj>=best)
+                        score+=8*best+9*(ni+nj);
+                    if(!winners.empty()){
+                        auto& p=edges[winners[0]];
+                        double sum=0;
+                        for(int x:{p.i,p.j})for(int y:{e.i,e.j}){
+                            double f=kin.estimate(ids[x],ids[y]);sum+=f>=0?f:1.;
+                        }
+                        if(sum<=.40&&p.f<=.1&&ni+nj>=6)score+=120+8*(ni+nj);
+                    }
+                }
+            }
+            if(decision.bonus&&!rescue)score+=decision.bonus(e.p.a,e.p.b,e.f,e.p.attempts(r.net())*e.p.litter,r.sum.stim);
             if(rescue>rescuing||(rescue==rescuing&&score>best)){
                 best=score;pick=j;rescuing=rescue;
             }

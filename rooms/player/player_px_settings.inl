@@ -1,3 +1,6 @@
+#ifdef MK_PX_LIVE
+#include "player_px_picker.inl"
+#endif
 // Dev-only settings. No player command or legacy preference is written here.
 void mkPxSettings(){
     using mewkit::px::Observation;
@@ -5,7 +8,7 @@ void mkPxSettings(){
     const auto& s=g_snapshot;
     const auto& r=study.record;
 #ifdef MK_PX_LIVE
-    ImGui::TextColored({.16f,.32f,.29f,1},"繁育目标    0.2.0-dev.3.5");
+    ImGui::TextColored({.16f,.32f,.29f,1},"繁育目标    0.2.0-dev.4");
     ImGui::TextWrapped("一键布置使用 pureX 分房和留种，启用自动摆家具时由 pureF 规划。选猫出征采用 pureX 名单，缺员时借用亲本须单独确认。");
 #else
     ImGui::TextColored({.16f,.32f,.29f,1},"繁育预览    0.2.0-dev.3.1");
@@ -26,10 +29,14 @@ void mkPxSettings(){
     else{
         if(status==Observation::Temporary)ImGui::TextWrapped("存档身份待核实，仅显示当前猫群，不保存记录。");
         else{
+#ifdef MK_PX_LIVE
+            mkTargetPicker();
+#else
             if(ImGui::RadioButton("仅合格全 7",!r.twins))study.select(false);
             ImGui::SameLine();
             if(ImGui::RadioButton("合格全 7 + 双头",r.twins))study.select(true);
             if(r.twins)ImGui::TextWrapped("切回仅全 7 会清除双头观察记录。");
+#endif
         }
         ImGui::TextWrapped("阶段    %s    当前合格低亲缘配对    %s",
             r.pair>=0?"已进入稳定期":r.first>=0?"寻找合格配对":"开荒",

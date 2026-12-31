@@ -2,6 +2,52 @@
 using MKLiveStatus=mewkit::px::LiveStatus;
 mewkit::px::LivePlan mkLastRooms;
 
+// Read-only status. Never reuse a suggested party as an execution ticket.
+struct MKAvailability {
+    std::string key;
+    bool full=false;
+    int party=0;
+    ULONGLONG next=0;
+
+#ifndef MK_PANEL_TEST
+    void refresh(mewkit::Id menu){
+        using namespace mewkit;
+        auto s=g_snapshot;
+        auto w=mkWorld(s,false);
+        if(!px::validInputs(mkStudy,s,profiles,w,menu)){*this={};return;}
+        mkStudy.activate(w);
+        if(!mkStudy.ready()){*this={};return;}
+        if(!mkStudy.record.history.active&&playerHouse.protectRetired(s))MKSave();
+        if(!watchError.empty()||returnCount(s,w)){*this={};return;}
+        auto cfg=preferences;
+        cfg.rush=cfg.phased=cfg.newBlood=cfg.complement=true;
+        cfg.autoTeam=cfg.autoAdmit=cfg.autoRooms=cfg.autoCull=false;
+        mkNights.bind(MKSettings().parent_path(),slotName);
+        mkNights.restorePure(w,profiles,s.game_day,mkOriginCard.trial());
+        if(mkStudy.record.history.active)for(auto& [room,cap]:w.rooms)
+            if(cap.sum.evolution>0)cap.tenRoom=-1;
+        auto fresh=px::householdKey(mkStudy,s,profiles,w,cfg)+px::dispatchKey(s,profiles,w)+mkStudy.facts.key;
+        if(fresh==key)return;
+        full=false;
+        px::LivePlan view;
+        Today plan;
+        if(view.update(mkStudy,s,profiles,w,cfg,menu,false,false,plan,true)==px::LiveStatus::Ready){
+            BoxForecast post;
+            px::dispatch(s,profiles,w,px::PlayerGoal(mkStudy,cfg),plan,post);
+            party=cfg.pureParty;
+            auto& goals=mkStudy.record.history.targets.goals;
+            full=plan.playerExact&&int(plan.team.size())==party&&
+                std::all_of(plan.team.begin(),plan.team.end(),[&](Id id){
+                    const auto& v=profiles.at(id);
+                    return genetic7(*findCat(s,id))==7&&px2::acceptable(v)&&
+                        (!mkStudy.record.history.active||px2::completeSides(v,goals));
+                });
+        }
+        key=std::move(fresh);
+    }
+#endif
+} mkAvailability;
+
 bool mkUsesLivePlan(){
     return clickRun.mode==PlayerClick::Box||
         (clickRun.mode==PlayerClick::Arrange&&clickRun.cleaned&&clickRun.guestsDone);
@@ -22,7 +68,7 @@ void mkLiveUpdate(){
         if(box&&run.live.pinned&&run.live.boxKey!=boxKey){run.liveStatus=MKLiveStatus::Changed;return;}
         // Reuse the actual parents after an arrangement only in the very same
         // household. Changed cats, locks, settings or day require a fresh plan.
-        if(box&&!run.live.pinned&&mkLastRooms.pinned&&
+        if(box&&!mkStudy.record.history.active&&!run.live.pinned&&mkLastRooms.pinned&&
            px::validInputs(mkStudy,s,profiles,world,menu)&&
            mkLastRooms.identity==px::householdKey(mkStudy,s,profiles,world,preferences)&&
            mkLastRooms.boxKey==boxKey&&mkLastRooms.located(s,true)){

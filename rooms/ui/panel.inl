@@ -38,7 +38,7 @@ void MKReset(){
     resetPlayerPanel();
     if(clickRun.mode){clickRun.end("场景变化，已停止");controller.rooms=controller.admit=controller.team=false;}
 #ifdef MK_PX_LIVE
-    mkRecent={};mkLastRooms={};
+    mkRecent={};mkLastRooms={};mkAvailability={};
 #endif
 #endif
     mkNights.resetCandidate();

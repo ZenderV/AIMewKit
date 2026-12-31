@@ -62,12 +62,12 @@ v0.1.12 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AI
 | 版本 | 用途 |
 | --- | --- |
 | **v0.1.12** | 玩家版。安装、升级和卸载说明均对应此版本 |
-| **0.2.0-dev.3.5** | [实际分房开发版](docs/BUILD.md#实际分房开发版)用 pureX 1.2.1 分房、留种和选猫出征，由 pureF 规划家具。显示操作进度和[最近一次结果](docs/ALGORITHMS.md#dev35-工作流与操作提示)。会移动猫咪和家具，仅供隔离测试 |
+| **0.2.0-dev.4** | [实际分房开发版](docs/BUILD.md#实际分房开发版)保留 1.2.1 开荒，接入 [pureX 2.0](docs/PUREX2.md) 多变异留种、探索家具与满配提示。显示操作进度和[最近一次结果](docs/ALGORITHMS.md#dev35-工作流与操作提示)。会移动猫咪和家具，仅供隔离测试 |
 | **0.2.0-dev.3.1** | [开发预览](docs/BUILD.md#开发预览)按存档记录育种阶段，可选全 7 或全 7 加双头进行只读对照。游戏内操作仍由 v0.1.12 执行 |
 
 ## 模拟器与算法
 
-[家园推演 1.0](sim/README.md) · [pureX 与 pureF 算法实现](docs/ALGORITHMS.md) · [200 轮研究结果](docs/RESULTS.md)
+[家园推演 1.0](sim/README.md) · [pureX 与 pureF 算法实现](docs/ALGORITHMS.md) · [1.2.1 的 200 轮研究结果](docs/RESULTS.md)
 
 仅用 Python 3.13 即可复算公开数据。使用自己的 Build 27561992 游戏目录，可以运行模拟器和本机网页，无需启动游戏。
 

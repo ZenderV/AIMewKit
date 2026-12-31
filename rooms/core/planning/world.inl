@@ -31,6 +31,7 @@ struct Effects {
 struct Capacity {
     Effects sum;
     int count=0;
+    int tenRoom=0; // 1 exploration, -1 existing effect without exploration incentives
     double net()const{return sum.comfort-std::max(0,count-4);}
     void adjust(const Effects& delta,int sign){count+=sign;sum.add(delta,sign);}
     double stress()const{
@@ -162,6 +163,12 @@ struct Options {
     int pureExtra=3,pureParty=3;
 #ifdef MK_PLAYER
     int minRoster=12;
+#ifdef MK_PX_SHARED
+    // Transient decision inputs, never a command to dispatch.
+    enum class Trip { Suggest, Stay, Returned };
+    Trip trip=Trip::Suggest;
+    bool tenTargets=false;
+#endif
     std::set<std::pair<Id,Id>> retiredUnlocked;
     bool allowBorrow=true;
     bool confirmGive=true,furnish=true;

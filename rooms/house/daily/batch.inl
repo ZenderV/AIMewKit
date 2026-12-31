@@ -142,7 +142,7 @@ bool mkBegin(bool automatic=false,bool recover=false,bool handover=false){
         clickRun.flow.batch(executing==MKBatch::Admit?MKStage::Guests:
             executing==MKBatch::Rooms?MKStage::Rooms:MKStage::Box,mk.total);
         if(executing==MKBatch::Team)
-            clickRun.flow.quality=mewkit::workflow::teamQuality(g_snapshot,profiles,today);
+            clickRun.flow.quality=mewkit::workflow::teamQuality(g_snapshot,profiles,today,&mkStudy.record.history.targets.goals);
     }
 #endif
     if(executing==MKBatch::Team){

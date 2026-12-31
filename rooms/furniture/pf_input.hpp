@@ -14,7 +14,7 @@ inline Home parse(const char* packet) {
     Home home;
     string magic;
     in>>magic>>home.stage>>home.carriers;
-    require(magic=="PF2" && (home.stage=="grow"||home.stage=="seven"||
+    require((magic=="PF2"||magic=="PF3") && (home.stage=="grow"||home.stage=="seven"||
              home.stage=="stable"||home.stage=="single"),"unsupported furniture stage");
     int items=count(4096),rooms=count(12);
     require(rooms>0,"empty home");
@@ -58,6 +58,17 @@ inline Home parse(const char* packet) {
                 parent->defect|=a==-1 && b==0;
             }
         }
+    }
+    if(magic=="PF3"){
+        require(count(12)==rooms,"missing room annotations");
+        for(int i=0;i<rooms;++i){
+            string key;in>>key;
+            auto it=std::find_if(home.rooms.begin(),home.rooms.end(),[&](auto& room){return room.name==key;});
+            require(it!=home.rooms.end()&&!it->combined,"duplicate or unknown room");
+            it->combined=true;it->transfer=count(1);it->sole=count(1);
+        }
+        in.exceptions(std::ios::badbit);string extra;
+        require(!(in>>extra),"trailing annotations");
     }
     return home;
 }

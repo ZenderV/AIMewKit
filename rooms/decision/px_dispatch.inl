@@ -25,6 +25,11 @@
                     away.insert(ids[i]);projected[at[i]].adjust(effects[i],-1);
                 }
                 for(int i:proposed)if(!safeAfter(caps[at[i]],projected[at[i]],false))return false;
+                if(decision.multi){
+                    unsigned left=0;
+                    for(auto id:keep)if(!away.count(id))left|=decision.multi->mask.at(id);
+                    if(left!=decision.multi->all)return false;
+                }
                 return departures(s,w,a,away).conflict.empty();
             };
             if(inherited){
@@ -43,11 +48,27 @@
                 }
             }
 
+            if(decision.multi)for(int i=0;i<int(rows.size());++i)if(keep.count(ids[i]))
+                rows[i].score+=decision.multi->fighter.at(ids[i]);
             auto crew=px_crew::select(rows,a.purePairs,tracking&&w.transmittedParts.count(watchedPart),
                                         cfg.pureParty,safe,decision.inherited);
+            if(decision.multi&&decision.multi->advanced&&cfg.pureParty>1){
+                // Keep incomplete sets of fighters until enough can leave together.
+                // If a full alternate crew cannot go, use the already safe plan.
+                int target=0;
+                for(int i:crew.team)target+=decision.multi->fighter.at(ids[i])>0;
+                if(target&&target<cfg.pureParty){
+                    auto alternate=rows;
+                    for(int i=0;i<int(rows.size());++i)if(keep.count(ids[i])&&decision.multi->fighter.at(ids[i])>0)
+                        alternate[i].ready=false;
+                    auto other=px_crew::select(alternate,a.purePairs,tracking&&w.transmittedParts.count(watchedPart),
+                                              cfg.pureParty,safe,decision.inherited);
+                    if(int(other.team.size())==cfg.pureParty){crew=other;rows=alternate;}
+                }
+            }
             // Intervene only against the baseline's complete, already safe expedition.
             decision.audit.guarded.clear();
-            if(tracking&&cross&&watchedPart==px::twin&&!crew.team.empty()){
+            if(tracking&&cross&&(decision.members||watchedPart==px::twin)&&!crew.team.empty()){
                 auto youngSource=[&](int i){
                     if(!rows[i].carrier||g.at(ids[i]).aging)return false;
                     if(rows[i].adult)return rows[i].fertile;

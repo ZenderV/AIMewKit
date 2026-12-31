@@ -112,6 +112,44 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
     auto tick=[&](f::Job next)->bool{
 #include "player_pf_apply.inl"
     };
+    if(mkStudy.record.history.active){
+        auto& h=mkStudy.record.history;
+        auto arrange=[&](int delta){
+            run={};run.live.pinned=true;run.live.fixed=today;run.flow.begin(false,now);
+            int moves=0;
+            for(int t=0;t<30&&!run.furnished;++t){
+                while(pf::worker.busy())Sleep(1);
+                CHECK(run.live.project(s,world,today));
+                tick(scan);
+                CHECK(!stopped);
+                if(!run.checkFurniture)continue;
+                auto& request=f::job;
+                auto& piece=scan.items.at(request.index);
+                CHECK(request.items[request.index].id==piece.id&&piece.id==2);
+                CHECK(request.room.empty()==(delta<0));
+                auto key="room:"+(delta>0?request.room:piece.room);
+                auto& room=world.rooms.at(key);
+                room.sum.add(decor::catalog().at(piece.key).value,delta);
+                room.tenRoom=room.sum.evolution>0?-1:0;
+                piece.grid=request.grid;piece.room=request.room;
+                piece.x=request.x;piece.y=request.y;piece.actor=piece.grid?110:0;
+                std::reverse(scan.items.begin(),scan.items.end());
+                ++moves;
+                f::phase=f::Applied;now+=500;
+            }
+            CHECK(run.furnished);
+            return moves;
+        };
+        CHECK(arrange(1)==1);
+        CHECK(arrange(1)==0);
+        h.explore=false;++h.targets.generation;
+        CHECK(arrange(-1)==1);
+        CHECK(arrange(-1)==0);
+        h.explore=true;++h.targets.generation;
+        CHECK(arrange(1)==1);
+        std::cout<<"PF3 verified host receipts, duplicate review, stop and reopen OK\n";
+        return world;
+    }
     CHECK(tick(scan)&&run.pf.started()&&run.flow.solveUntil==now+30000);
     while(pf::worker.busy())Sleep(1);
     auto changed=scan;changed.items.front().flags=2;
@@ -204,6 +242,7 @@ void integratedHouse(){
     std::cout<<"J: pureX, pureF, room moves, donation receipt and fresh dispatch forecast OK\n";
 }
 
+#include "test_pf_exploration.inl"
 void fixture(){
     RoomSnapshot s;Profiles genes;World w;Today a;
     s.scene=1;s.cat_database=2;s.valid=s.in_house=true;s.game_day=10;
@@ -233,6 +272,7 @@ void fixture(){
     f::Job job;
     const auto name="set_spider_candelabra";
     for(Id i=1;i<=3;i++)job.items.push_back(item(i,name));
+    exploration(s,genes,w,a);
     auto packet=pf::packet(s,genes,w,a,job,"single",{1,2,3});
     auto mixed=w;
     mixed.aura.at(1).observe("Health",3);

@@ -24,7 +24,7 @@ void mkTargetPicker() {
     ImGui::TextWrapped("%s    有来源 %d / %d    单猫最多命中 %d    合格种猫 %d",
                        workflow::target(mkStudy).c_str(), alive, int(goals.size()), peak, qualified);
     ImGui::Checkbox("持续探索新变异（满十后继续）", &explore);
-    ImGui::TextWrapped("%s", !h.active ? "首次合格配对、至少五房、合计容量 36 后接管。此前先保护选定来源。"
+    ImGui::TextWrapped("%s", !h.active ? "首次合格配对、至少四房、合计容量 36 后接管。此前先保护选定来源。"
                              : explore ? "一键布置时按期检查进化家具。单侧可供种，成品要求两侧都符合。"
                                        : "保留当前目标。下次自动摆家具时收回可安全取回的探索家具。");
     for (int n = 0; n < 10; ++n) {

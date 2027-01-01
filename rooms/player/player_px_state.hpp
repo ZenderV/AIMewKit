@@ -224,7 +224,7 @@ struct PlayerStudy {
 #ifdef MK_PX_LIVE
     bool activate(const World& w){
         if(!ready()||record.pair<0||record.history.active||w.slot!=slot||!w.effects||
-           !w.resources||w.rooms.size()<5||record.history.targets.slot!=slot)return false;
+           !w.resources||w.rooms.size()<4||record.history.targets.slot!=slot)return false;
         double capacity=0;
         for(const auto& [name,room]:w.rooms)
             capacity+=4+std::floor(std::max(0.,room.sum.comfort));

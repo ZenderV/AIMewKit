@@ -61,7 +61,17 @@ void testPx2(mewkit::RoomSnapshot s, mewkit::Profiles g, mewkit::World w, mewkit
     CHECK(study.record.first == 21 && study.record.pair == 35 && h.explore && !h.active);
     auto small = w;
     for (auto& [key, r] : small.rooms) r.sum.comfort = 3;
-    CHECK(!study.activate(small) && study.activate(w) && h.active);
+    CHECK(!study.activate(small)); // five rooms but only 35 places
+    small.rooms.erase("room:Floor2_Small");
+    for (auto& [key, r] : small.rooms) r.sum.comfort = 5;
+    auto three = small;
+    three.rooms.erase("room:Floor2_Large");
+    for (auto& [key, r] : three.rooms) r.sum.comfort = 10;
+    CHECK(!study.activate(three)); // capacity alone cannot unlock exploration
+    small.rooms.at("room:Floor1_Small").sum.comfort = 4;
+    CHECK(!study.activate(small));
+    small.rooms.at("room:Floor1_Small").sum.comfort = 5;
+    CHECK(study.activate(small) && h.active); // exactly four rooms and 36 places
     auto file = study.file;
     CHECK(file != old && same_day::read(old) == original);
     CHECK(!study.choose(s, g, {{3, 300}}, true)); // no such resident

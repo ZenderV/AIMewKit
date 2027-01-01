@@ -66,7 +66,12 @@ class PlayerUninstall {
         var selected=new Dictionary<string,string>(IgnoreCase);
         var kept=new List<string>();
         string main=Target(game,MainDll);
-        if(!File.Exists(main))return "未检测到养猫助手主插件，无需卸载。";
+        if(!File.Exists(main)){
+            foreach(string rel in Files)
+                if(File.Exists(Target(game,rel)))
+                    return "未检测到养猫助手主插件，但仍有配套文件。未移除任何文件。请按手动安装指南核对补粮插件和加载器，保留其他 Mod 共用的文件。";
+            return "未检测到养猫助手主插件，无需卸载。";
+        }
         for(int i=0;i<Files.Length;i++){
             string rel=Files[i],path=Target(game,rel);
             if(!File.Exists(path))continue;

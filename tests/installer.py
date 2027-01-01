@@ -130,6 +130,11 @@ with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
     side=target/sidebar
     supply=target/pantry
     before=dll.read_bytes()
+    # Partial manual removal must never delete the remaining shared files.
+    dll.unlink()
+    remove()
+    assert supply.exists() and side.exists() and conflict.exists() and cfg.exists()
+    dll.write_bytes(before)
     # Read lock prevents rename after two earlier files were staged.
     with side.open('rb'):
         remove(False)

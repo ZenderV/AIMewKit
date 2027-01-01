@@ -1,3 +1,4 @@
+#include "player_version.hpp"
 // Only the visible list owns a selection. A destination click starts a live
 // transfer immediately. Never pass an unsubmitted list to the night planner.
 void playerPanelArrange();
@@ -324,8 +325,8 @@ void DrawMK(){
         ImGui::EndDisabled();
     }else if(!watchError.empty())ImGui::TextWrapped("%s",watchError.c_str());
     else if(mkLiveOnly()&&playerHouse.failed)ImGui::TextWrapped("无法读写锁猫记录，请检查插件目录权限");
-    else if(mkLiveOnly()&&p.settings)ImGui::TextDisabled("按家园猫咪记录设置和锁定     v0.1.12");
-    else if(p.settings)ImGui::TextDisabled("设置随当前存档自动保存     v0.1.12");
+    else if(mkLiveOnly()&&p.settings)ImGui::TextDisabled("按家园猫咪记录设置和锁定     v" MK_PLAYER_VERSION);
+    else if(p.settings)ImGui::TextDisabled("设置随当前存档自动保存     v" MK_PLAYER_VERSION);
     else if(!p.notice.empty())ImGui::TextWrapped("%s",p.notice.c_str());
     else ImGui::TextWrapped("点左边的猫咪，可多选。再点右边的房间，立即移动。");
     if(p.settings)playerSettings(em);else playerRooms(em,busy);

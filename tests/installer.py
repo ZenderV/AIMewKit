@@ -7,7 +7,7 @@ from distribution.dependencies import LOADER_DLL
 from distribution.package_portable import game,archive as player_zip,name,build,room,pantry,sidebar,NEW,sha
 import base64,json,shutil,subprocess,zipfile,os
 
-def manual_install(source, target, temp):
+def manual_install(source, target, temp, compare_installer=True):
     """Follow the manual guide with a separate copy of the new player's game files."""
     manual = temp/'手动 游戏'
     manual.mkdir()
@@ -44,18 +44,23 @@ def manual_install(source, target, temp):
         digest, file=line.split('  ',1)
         assert file not in manifest and '..' not in Path(file).parts and not Path(file).anchor
         manifest[file]=digest
-    assert len(manifest)==11 and manifest[sidebar]==NEW
+    assert len(manifest)==12 and manifest[sidebar]==NEW
     assert {f.relative_to(staged).as_posix() for f in staged.rglob('*') if f.is_file()}==set(manifest)
-    assert {f.relative_to(target).as_posix() for f in target.rglob('*') if f.is_file()}==set(manifest)|{'Mewgenics.exe','resources.gpak'}
+    if compare_installer:
+        assert {f.relative_to(target).as_posix() for f in target.rglob('*') if f.is_file()}==set(manifest)|{'Mewgenics.exe','resources.gpak'}
     shutil.copytree(staged,manual,dirs_exist_ok=True)
     for file,digest in manifest.items():
-        assert sha((manual/file).read_bytes())==digest==sha((target/file).read_bytes()),file
+        assert sha((manual/file).read_bytes())==digest,file
+        if compare_installer:
+            assert sha((target/file).read_bytes())==digest,file
     keep=manual/room/'player-settings.txt'
     keep.write_text('保留',encoding='utf8')
     for file in manifest:
         (manual/file).unlink()
     assert {p for p in manual.rglob('*') if p.is_file()}=={manual/'Mewgenics.exe',manual/'resources.gpak',keep}
-    print('Manual install matches all 11 automatic files. Manual removal passed.')
+    print('Manual install: 12 files verified. Manual removal passed.')
+    if compare_installer:
+        print('All installed files match the automatic installer.')
 
 
 with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
@@ -67,6 +72,9 @@ with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
         print('\n'.join(z.namelist()))
         z.extractall(path)
     installer=path/name/'安装养猫助手.exe'
+    if '--manual-only' in sys.argv:
+        manual_install(path/name,game,path,compare_installer=False)
+        sys.exit(0)
     def run(success):
         status=subprocess.run([installer,exe],timeout=40,capture_output=True)
         assert status.returncode==(0 if success else 1),(status.returncode,status.stderr.decode('utf8','replace'))
@@ -100,6 +108,7 @@ with TemporaryDirectory(dir=build,prefix='异机 安装 ') as temp:
     assert b'Logging=0' in (target/'chainloader.ini').read_bytes()
     for notice in ('AIMewKit','RoomCatList','Dear-ImGui','MewUI-API','Mewjector'):
         assert b'Permission is hereby granted' in (target/room/'licenses'/(notice+'.txt')).read_bytes()
+    assert (target/room/'licenses/HiGHS-notices.txt').read_bytes()==(build/'HiGHS-notices.txt').read_bytes()
     manual_install(path/name,target,path)
     log=target/room/'MewKit-daily-1.log'
     log.write_text('保留','utf8')

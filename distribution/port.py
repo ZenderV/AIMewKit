@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from tempfile import TemporaryDirectory
 
 from distribution.audit import Game
+from distribution.versions import DEVELOPMENT, PREVIEW, RELEASE
 from distribution.compat.build_27561992 import BUILD as build, BINDINGS, SITES
 from distribution.dependencies import prepare
 from distribution.dev_game import GAME
@@ -22,9 +23,9 @@ from sim.home.core.catalog import ROOT as root
 from tools.build import WINDOWS_X64, compiler_env
 
 out=root/f'build/beta-{build}'
-live='--shared-player' in sys.argv
-preview=live or '--shared-preview' in sys.argv
-package=out/('player-0.2.0-dev.5' if live else 'player-0.2.0-dev.3.1' if preview else 'player-0.1.12')
+live='--shared-preview' not in sys.argv
+version=PREVIEW if not live else DEVELOPMENT if '--shared-player' in sys.argv else RELEASE
+package=out/('player-'+version)
 work=package/'overlay'
 objects=package/'obj'
 site=SITES.__getitem__
@@ -107,6 +108,7 @@ def overlay(new,table):
         dest=work/path.name
         content=''.join(lines).encode('utf8')
         if not dest.exists() or dest.read_bytes()!=content:dest.write_bytes(content)
+    (work/'player_version.hpp').write_text(f'#pragma once\n#define MK_PLAYER_VERSION "{version}"\n', 'ascii')
     if live:
         from rooms.generators.player_pf import generate
         generate(work)
@@ -125,17 +127,15 @@ def compile_beta():
         src=work/(name+('.c' if c else '.cpp'))
         cmd=['cc'] if c else ['c++','-std=c++17']
         if not c:cmd.extend(['-DMK_BETA_PURE','-DMK_PLAYER'])
-        if preview and not c:cmd.extend(['-DMK_PX_SHARED','-DMK_PX_PREVIEW'])
+        if not c:cmd.extend(['-DMK_PX_SHARED','-DMK_PX_PREVIEW'])
         if live and not c:cmd.extend(['-DMK_PX_LIVE','-DMK_PF_LIVE'])
         run([*cmd,'-O1','-fms-extensions','-fno-sanitize=all','-DNDEBUG','-D_CRT_SECURE_NO_WARNINGS',
              '-DIMGUI_IMPL_WIN32_DISABLE_GAMEPAD','-DIMGUI_USE_WCHAR32','-I'+str(work),'-Ivendor/imgui',
              '-Ivendor/mew-ui-api/src/native','-c',src,'-o',dest],name+'.log')
         print(name,flush=True)
         return dest
-    furniture=[]
-    if preview:
-        from tools.build_furniture import build as build_furniture
-        furniture=build_furniture(package, offline='--offline' in sys.argv)
+    from tools.build_furniture import build as build_furniture
+    furniture=build_furniture(package, offline='--offline' in sys.argv)
     names='mew_ui_api pantry mod mk_sidebar game_reader mk_actions mk_details room_labels cat_moves native_moves cat_actions gamepad_input newborn_plan adult_plan newborn_batch ui_skin_data'.split()
     with ThreadPoolExecutor(4) as pool:
         gui_job=pool.submit(compile_imgui,zig,host)
@@ -158,7 +158,7 @@ def compile_beta():
         print(name,hashlib.sha256(image).hexdigest())
 
 if __name__=='__main__':
-    if not __debug__ or (live and '--shared-preview' in sys.argv) or set(sys.argv[1:]) - {'--compile','--offline','--shared-preview','--shared-player'}:
+    if not __debug__ or ('--shared-player' in sys.argv and '--shared-preview' in sys.argv) or set(sys.argv[1:]) - {'--compile','--offline','--shared-preview','--shared-player'}:
         raise ValueError('Use python -m tools.build with assertions enabled')
     import ziglang
     zig=Path(ziglang.__file__).parent/'zig.exe'

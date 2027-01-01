@@ -10,7 +10,7 @@ using System.Windows.Forms;
 // Built by distribution.package_portable. The only game data in this program is a sidebar delta.
 class PlayerInstall {
     const string GameHash = "@GAME@", BaseHash = "@BASE@", SideHash = "@SIDE@";
-    const string Title = "养猫助手 v0.1.12";
+    const string Title = "养猫助手 v@VERSION@";
     static readonly string[] Files = { @FILES@ };
     static readonly string[] PreviousPantry = { @OLD_PANTRY@ };
     static readonly string[] Previous = { @PREVIOUS@ };
@@ -130,7 +130,7 @@ class PlayerInstall {
                 Closed();
                 string dll=Path.Combine(game,Files[upgrade]);
                 string staged=dll+"."+Guid.NewGuid().ToString("N")+".tmp";
-                string bak=dll+".before-0112-"+Guid.NewGuid().ToString("N")+".bak";
+                string bak=dll+".before-020-"+Guid.NewGuid().ToString("N")+".bak";
                 try{
                     using(var writer=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                         writer.Write(files[upgrade],0,files[upgrade].Length);

@@ -1,3 +1,4 @@
+#include "player_version.hpp"
 #pragma once
 #include <windows.h>
 #include <filesystem>
@@ -82,7 +83,7 @@ void observe(const Snapshot& s,const std::string& key,const Profiles& genes,cons
         std::string options="下限="+to_string(cfg.minRoster)+" 出征="+to_string(cfg.pureParty)+" 借亲本="+to_string(cfg.allowBorrow)+
             " 额外留猫="+to_string(cfg.pureExtra)+" 摆家具="+to_string(cfg.furnish)+" 确认投送="+to_string(cfg.confirmGive)+" 锁猫=";
         for(auto id:cfg.locked)options+=to_string(id)+",";
-        if(first)write("【Mod】v0.1.12 本段尚未执行 "+options);
+        if(first)write("【Mod】v" MK_PLAYER_VERSION " 本段尚未执行 "+options);
         else if(options!=settings)write("【玩家】设置变更 "+options);
         settings=options;
     }catch(...){}

@@ -44,7 +44,8 @@ def main():
     development = args.shared_preview or args.shared_player
     if development and args.output:
         cli.error("开发预览不生成玩家包。")
-    archive = (args.output or ROOT/"releases/AIMewKit-v0.1.12.zip").resolve()
+    from distribution.versions import RELEASE
+    archive = (args.output or ROOT/f"releases/AIMewKit-v{RELEASE}.zip").resolve()
     if not development:
         if archive.suffix.lower() != ".zip" or archive.exists() or archive.is_relative_to(game):
             cli.error("请用 --output 指定游戏目录外尚不存在的 ZIP 路径。")
@@ -72,6 +73,7 @@ def main():
         if development:
             run("tests.preview", *(["--shared-player"] if args.shared_player else []))
         else:
+            run("tests.preview", "--release")
             run("tests.installer")
 
 

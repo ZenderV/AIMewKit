@@ -8,8 +8,9 @@ from tempfile import TemporaryDirectory
 
 import ziglang
 from tools.build import compiler_env, ROOT as root
-live = "--shared-player" in sys.argv
-version = "0.2.0-dev.5" if live else "0.2.0-dev.3.1"
+from distribution.versions import RELEASE, DEVELOPMENT, PREVIEW
+live = "--shared-player" in sys.argv or "--release" in sys.argv
+version = RELEASE if "--release" in sys.argv else DEVELOPMENT if live else PREVIEW
 overlay = root / f"build/beta-27561992/player-{version}/overlay"
 
 

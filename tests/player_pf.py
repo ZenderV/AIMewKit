@@ -102,4 +102,5 @@ if __name__ == "__main__":
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--sim", action="store_true")
     args = parser.parse_args()
-    verify(root / "build/beta-27561992/player-0.2.0-dev.5/overlay", args.archive, args.sim)
+    from distribution.versions import DEVELOPMENT
+    verify(root / f"build/beta-27561992/player-{DEVELOPMENT}/overlay", args.archive, args.sim)

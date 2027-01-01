@@ -1,4 +1,4 @@
-"""Optional regression with the actual AIMewKit-v0.1.11.zip beside the new release."""
+"""Upgrade regressions using the official v0.1.11 and v0.1.12 player archives."""
 
 import os
 import shutil
@@ -75,7 +75,7 @@ def main():
         upgrade(True)
         for d, data in zip(plugins, before):
             assert d.read_bytes() == (new / "files" / d.relative_to(target)).read_bytes()
-            backups = list(d.parent.glob(d.name + ".before-0112-*.bak"))
+            backups = list(d.parent.glob(d.name + ".before-020-*.bak"))
             assert len(backups) == 1 and backups[0].read_bytes() == data
         subprocess.run([new / "卸载养猫助手.exe", "--uninstall", game], check=True, timeout=60)
         assert not any(d.exists() for d in plugins)
@@ -83,5 +83,41 @@ def main():
     print("Old DLL rejection, locked second DLL rollback, upgrade, reinstall, backups and uninstall OK")
 
 
+def upgrade_0112():
+    archive = pkg.root / "releases/AIMewKit-v0.1.12.zip"
+    assert __debug__ and pkg.sha(archive.read_bytes()) == (
+        "d5c6a9442d34c6dc499e1895aa47568851d86ab3032257526c3dd4671c6f1555"
+    )
+    with TemporaryDirectory(dir=pkg.build) as folder:
+        temp = Path(folder)
+        target = temp / "升级测试"
+        target.mkdir()
+        game = target / "Mewgenics.exe"
+        shutil.copyfile(pkg.game / game.name, game)
+        os.link(pkg.game / "resources.gpak", target / "resources.gpak")
+        for path in (archive, pkg.archive):
+            with zipfile.ZipFile(path) as z:
+                z.extractall(temp)
+        old = temp / "AIMewKit-v0.1.12"
+        new = temp / pkg.name
+        subprocess.run([old / "安装养猫助手.exe", game], check=True, timeout=60)
+        room = target / pkg.room
+        dll = room / "RoomCatList.dll"
+        before = dll.read_bytes()
+        keep = room / "player-settings.txt"
+        keep.write_text("unchanged")
+        for _ in range(2):
+            subprocess.run([new / "安装养猫助手.exe", game], check=True, timeout=60)
+        assert dll.read_bytes() == (pkg.build / dll.name).read_bytes()
+        assert (room / "licenses/HiGHS-notices.txt").read_bytes() == (pkg.build / "HiGHS-notices.txt").read_bytes()
+        backups = list(target.rglob("*.bak"))
+        assert len(backups) == 1 and backups[0].read_bytes() == before
+        subprocess.run([new / "卸载养猫助手.exe", "--uninstall", game], check=True, timeout=60)
+        assert keep.read_text() == "unchanged" and backups[0].read_bytes() == before
+        assert not dll.exists() and not (target / pkg.pantry).exists()
+    print("v0.1.12 upgrade, reinstall, single backup and uninstall OK")
+
+
 if __name__ == "__main__":
     main()
+    upgrade_0112()

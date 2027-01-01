@@ -19,7 +19,7 @@ struct {bool preparing=false;bool trial()const{return false;}} mkOriginCard;
 struct PlayerClick {
     enum Mode {Arrange,Box} mode=Arrange;
     bool approved=false,waiting=false,cleaned=true,discard=false,inspectPending=false;
-    bool guestsDone=true,placed=false,furnished=false;
+    bool guestsDone=true,placed=false,initialize=false,furnished=false;
     Id inspectId=0,liveWait=0;
     LivePlan live;
     LiveStatus liveStatus=LiveStatus::Waiting;

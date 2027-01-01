@@ -209,7 +209,7 @@ void mkCycle(bool open){
 #ifdef MK_PF_LIVE
     // A missing plan may authorize furniture preflight only. Keep every
     // scene, input, resource and stability gate below before submitting it.
-    if(clickRun.mode==PlayerClick::Arrange&&mkUsesLivePlan()&&preferences.furnish&&
+    if(clickRun.mode==PlayerClick::Arrange&&mkUsesLivePlan()&&(preferences.furnish||clickRun.initialize)&&
        !clickRun.live.pinned&&!clickRun.furnished&&!clickRun.flow.repaired&&
        !clickRun.waiting&&!clickRun.approved&&!clickRun.placed){
         repair=clickRun.liveStatus==MKLiveStatus::NoPlan||
@@ -366,6 +366,9 @@ void mkCycle(bool open){
 #endif
         }
 #ifdef MK_PX_LIVE
+        if(clickRun.initialize&&!clickRun.furnished&&!today.safe){
+            done("房间暂时无法安置所有猫，未执行全屋重摆。请先核对房间容量");return;
+        }
         if(today.safe&&mkArrangeFurniture(now))return;
         if(!clickRun.live.project(s,world,today)){
             clickRun.liveStatus=MKLiveStatus::Unsafe;mkLivePaused(now);return;

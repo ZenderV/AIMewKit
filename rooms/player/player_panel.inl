@@ -1,13 +1,25 @@
 #include "player_version.hpp"
 // Only the visible list owns a selection. A destination click starts a live
 // transfer immediately. Never pass an unsubmitted list to the night planner.
-void playerPanelArrange();
+void playerPanelArrange(bool initialize=false);
 struct PlayerPanel {
     bool settings=false,manual=false,setup=false;
+#ifdef MK_PX_LIVE
+    mewkit::px2::Goals goals;
+    bool explore=true;
+    std::string draftSlot;
+    int draftDay=-1;
+    unsigned draftMenu=0;
+#endif
     std::set<MKId> picks;
     std::string notice,destination;
     char query[80]{};
-    void leave(){picks.clear();query[0]=0;settings=setup=false;notice.clear();}
+    void leave(){
+        picks.clear();query[0]=0;settings=setup=false;notice.clear();
+#ifdef MK_PX_LIVE
+        draftSlot.clear();goals.clear();
+#endif
+    }
 } playerPanel;
 void resetPlayerPanel(){playerPanel={};}
 
@@ -109,8 +121,8 @@ void playerSettings(float em){
 #ifdef MK_PX_LIVE
     if(playerPanel.setup){
         ImGui::TextColored({.61f,.17f,.09f,1},"旧档初始化 · 安装前请先备份游戏存档");
-        ImGui::TextWrapped("从家中现有变异里选择想保留的部位，选择自动保存。想保留某只猫，请回分房单独锁定。选好后再点右上角的一键布置。");
-        ImGui::TextWrapped("这里不会重置进度或移动猫咪。当前版本不支持指定技能遗传。");
+        ImGui::TextWrapped("选择想保留的变异，每个部位可选一项，也可不选。想保留某只猫，请先到分房页锁定。");
+        ImGui::TextWrapped("点右上角「下一步」查看收纳说明，确认前不会保存选择或移动家具。暂不支持指定技能遗传。");
     }
 #endif
     mkPxSettings();
@@ -315,7 +327,7 @@ void DrawMK(){
     ImGui::PushStyleColor(ImGuiCol_FrameBg,ImVec4{.91f,.87f,.78f,1});
     ImGui::PushStyleColor(ImGuiCol_CheckMark,ImVec4{.16f,.32f,.29f,1});
     const auto end=ImGui::GetCursorPosX()+ImGui::GetContentRegionAvail().x;
-    if(catButton("分房",5*em,!p.settings))p.settings=false;
+    if(catButton("分房",5*em,!p.settings)&&p.settings)p.leave();
     playerHit("rooms");ImGui::SameLine();
 #ifdef MK_PX_LIVE
     if(catButton("旧档初始化",7*em,p.settings&&p.setup)){p.leave();p.setup=p.settings=true;}
@@ -331,8 +343,46 @@ void DrawMK(){
         ImGui::SameLine();ImGui::TextDisabled("   已锁 %d 只",int(locks));
     }
     ImGui::SameLine(end-7*em);ImGui::BeginDisabled(busy||mkDate.paused());
-    if(catButton("一键布置",7*em,true)){p.leave();playerPanelArrange();}
-    playerHit("arrange");ImGui::EndDisabled();
+#ifdef MK_PX_LIVE
+    if(p.setup){
+        const bool ready=mkPrefsValid&&watchError.empty()&&profileDb==s.cat_database&&
+            profileMenu==mewkit::clean::menuGeneration.load()&&mkStudy.matches(s,slotName,profileMenu);
+        const bool changed=p.draftSlot!=slotName||p.draftDay!=s.game_day||p.draftMenu!=profileMenu;
+        if(ready&&changed){
+            p.draftSlot=slotName;p.draftDay=s.game_day;p.draftMenu=profileMenu;
+            p.goals=mkStudy.record.history.targets.goals;p.explore=mkStudy.record.history.explore;
+            p.notice.clear();
+        }
+        ImGui::BeginDisabled(!ready);
+        if(catButton("下一步",7*em,true))ImGui::OpenPopup("确认初始化");
+        playerHit("setup_next");
+        ImGui::EndDisabled();
+        if(mkConfirmModal("确认初始化",true)){
+            if(changed)ImGui::CloseCurrentPopup();
+            ImGui::TextColored({.61f,.17f,.09f,1},"将收起全屋可移动家具，原布局不会保留。");
+            ImGui::TextWrapped("请先备份存档。确认后保存所选的 %d 项变异，启动一键布置，按分房需求全屋重摆。即使关闭自动摆家具，本次也会重摆。",int(p.goals.size()));
+            ImGui::TextWrapped("可收纳的雕像和储藏柜也会收起。用不上的家具留在抽屉，自动喂食器不动。");
+            if(preferences.confirmGive)ImGui::TextWrapped("投送富余猫前仍会逐只询问。");
+            else ImGui::TextColored({.61f,.17f,.09f,1},"已关闭投送确认，富余猫将直接送走！");
+            if(MKButton("返回修改"))ImGui::CloseCurrentPopup();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!ready||changed);
+            if(MKButton("确认收起并布置")){
+                if(mkSaveTargets(p.goals,p.explore)){p.leave();playerPanelArrange(true);}
+                else p.notice="未能保存目标，请检查家园资料和目录权限后重试。";
+                ImGui::CloseCurrentPopup();
+            }
+            playerHit("setup_confirm");
+            ImGui::EndDisabled();
+            ImGui::EndPopup();
+        }
+    }else
+#endif
+    {
+        if(catButton("一键布置",7*em,true)){p.leave();playerPanelArrange();}
+        playerHit("arrange");
+    }
+    ImGui::EndDisabled();
 #ifdef MK_PX_LIVE
     int skipped=0;
     MKId firstSkipped=0;
@@ -362,6 +412,7 @@ void DrawMK(){
         ImGui::EndDisabled();
     }else if(!watchError.empty())ImGui::TextWrapped("%s",watchError.c_str());
     else if(mkLiveOnly()&&playerHouse.failed)ImGui::TextWrapped("无法读写锁猫记录，请检查插件目录权限");
+    else if(p.setup)ImGui::TextWrapped("%s",p.notice.c_str());
     else if(mkLiveOnly()&&p.settings)ImGui::TextDisabled("按家园猫咪记录设置和锁定     v" MK_PLAYER_VERSION);
     else if(p.settings)ImGui::TextDisabled("设置随当前存档自动保存     v" MK_PLAYER_VERSION);
     else if(!p.notice.empty())ImGui::TextWrapped("%s",p.notice.c_str());

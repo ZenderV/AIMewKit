@@ -76,7 +76,7 @@ void mkLiveUpdate(){
             run.placed=true;
         }
         auto status=run.live.update(mkStudy,s,profiles,world,preferences,menu,run.placed,
-            !box&&preferences.furnish&&!run.furnished,today,box);
+            !box&&(preferences.furnish||run.initialize)&&!run.furnished,today,box);
         run.liveStatus=status;
         if(status!=MKLiveStatus::Ready)return;
         if(box){

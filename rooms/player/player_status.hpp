@@ -88,6 +88,8 @@ std::string status(const Click& r,bool pending,bool inspecting,bool confirmGive)
     if(f.stage==Stage::Furniture&&r.pf.ready){
         const auto& plan=r.pf.plan;
         if(plan.mode=="repair")return "警告 · 家具妨碍繁育，正在收起"+f.blockers;
+        if(r.initialize&&plan.mode!="storage")
+            return steps(r.pf.lifting()?"收起原有家具":"全屋重摆家具",r.pf.cursor,plan.steps.size(),"步");
         return steps(plan.mode=="storage"?"摆放储藏柜":plan.mode=="withdraw"?"收回探索家具":
                      plan.mode=="new"?"摆放新增家具":plan.whole?"全屋重排家具":"调整家具",
                      r.pf.cursor,plan.steps.size(),"步");

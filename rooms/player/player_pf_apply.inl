@@ -8,6 +8,16 @@
         auto actual=pf::index(next);
         const auto& history=mkStudy.record.history;
         auto labPath=path.parent_path()/("exploration-"+slotName+".txt");
+        f::Job drawer;
+        std::vector<pf::Step> lifts;
+        auto request=[&](){
+            if(!run.initialize)return pf::demand(s,profiles,world,today,mkStudy,next,work.added,work.lab.owned.rows);
+            auto bare=world;
+            auto projected=today;
+            drawer=next;
+            lifts=pf::collect(drawer,bare,projected,work.added);
+            return pf::demand(s,profiles,bare,projected,mkStudy,drawer,work.added);
+        };
         if(!work.started()){
             work.expected={slotName,pf::stageFor(s,world,mkStudy),s.game_day,int(world.rooms.size()),actual};
             auto old=pf::previous(path,work.expected);
@@ -17,14 +27,18 @@
             }
             const bool changed=history.active&&work.lab.generation!=history.targets.generation;
             auto boxes=std::count_if(next.items.begin(),next.items.end(),pf::storedBox);
-            if(!boxes&&!work.review&&!changed&&!work.expected.due(old)){
+            if(!run.initialize&&!boxes&&!work.review&&!changed&&!work.expected.due(old)){
                 run.furnished=true;
                 return false;
             }
             work.added=work.expected.added(old);
-            auto demand=pf::demand(s,profiles,world,today,mkStudy,next,work.added,work.lab.owned.rows);
+            auto demand=request();
             work.input=demand.input;
-            if(boxes){
+            if(run.initialize){
+                work.review=false;
+                work.lab.enabled=history.explore;
+                work.lab.reviewed=s.game_day;
+            }else if(boxes){
                 work.plan=pf::placeStorage(demand,next,s,world,run.live);
                 work.ready=!work.plan.steps.empty();
                 if(!work.ready)run.flow.skip("储藏柜缺少安全摆位，仍有"+std::to_string(boxes)+"件在抽屉");
@@ -49,9 +63,10 @@
         if(!work.ready){
             if(!pf::same(actual,work.expected.rows))return stop("规划期间家具已变化，请重新布置");
             if(pf::worker.busy())return true;
-            if(work.input!=pf::demand(s,profiles,world,today,mkStudy,next,work.added,work.lab.owned.rows).input)
+            if(work.input!=request().input)
                 return stop("规划期间房间或猫咪资料已变化，请重新布置");
-            work.plan=pf::preflight(work.input,pf::worker.take(work.ticket),next,work.added);
+            work.plan=pf::preflight(work.input,pf::worker.take(work.ticket),run.initialize?drawer:next,work.added);
+            if(run.initialize)work.plan.steps.insert(work.plan.steps.begin(),lifts.begin(),lifts.end());
             run.flow.planned();
             if(work.plan.mode=="skip"){
                 for(auto& item:next.items)if(!item.room.empty()&&(item.flags&2))
@@ -103,7 +118,16 @@
             }
             if(!pf::same(actual,work.plan.finalRows)||!run.live.project(s,world,today))
                 return stop("最终布局或房效未通过复核，已停止布置");
-            if(work.plan.mode=="withdraw"||work.plan.mode=="storage"){
+            if(run.initialize&&std::any_of(next.items.begin(),next.items.end(),pf::storedBox)){
+                auto demand=pf::demand(s,profiles,world,today,mkStudy,next,{},work.lab.owned.rows);
+                auto storage=pf::placeStorage(demand,next,s,world,run.live);
+                if(!storage.steps.empty()){
+                    work.plan=std::move(storage);work.cursor=0;
+                    return true;
+                }
+                run.flow.skip("储藏柜缺少安全摆位，仍有储藏柜在抽屉");
+            }
+            if(!run.initialize&&(work.plan.mode=="withdraw"||work.plan.mode=="storage")){
                 work.cursor=0;work.ready=false;work.plan={};
                 controller.updated=controller.stableSince=0;g_last_poll=0;
                 return true;

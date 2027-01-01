@@ -1,3 +1,11 @@
+bool mkSaveTargets(const mewkit::px2::Goals& goals, bool explore) {
+    if (!mkStudy.choose(g_snapshot, profiles, goals, explore)) return false;
+    mkLastRooms = {};
+    mkAvailability = {};
+    controller.updated = controller.stableSince = 0;
+    return true;
+}
+
 // The combo uses a body group as its ImGui ID. Both leg groups share catalog keys.
 void mkTargetPicker() {
     using namespace mewkit;
@@ -5,9 +13,17 @@ void mkTargetPicker() {
                                    "后腿", "眼睛", "眉毛", "耳朵", "嘴巴"};
     const auto& s = g_snapshot;
     auto& h = mkStudy.record.history;
-    auto goals = h.targets.goals;
-    bool explore = h.explore;
+    auto& p = playerPanel;
+    auto goals = p.setup ? p.goals : h.targets.goals;
+    bool explore = p.setup ? p.explore : h.explore;
     auto found = px2::inventory(s, profiles);
+    if (p.setup) {
+        ImGui::Text("家中可选变异共 %d 项", int(found.size()));
+        for (const auto& [part, ids] : found) {
+            px2::Target t{part.first, part.second};
+            ImGui::TextWrapped("%s · %s（%d 只）", groups[t.slot], MKTitle(t.key()).c_str(), int(ids.size()));
+        }
+    }
     int alive = 0, peak = 0, qualified = 0;
     for (auto t : goals) alive += found.count({t.slot, t.id});
     for (auto& c : s.cats)
@@ -22,7 +38,7 @@ void mkTargetPicker() {
                          c.details.inbreeding >= 0 && c.details.inbreeding <= .10;
         }
     ImGui::TextWrapped("%s    有来源 %d / %d    单猫最多命中 %d    符合遗传条件 %d",
-                       workflow::target(mkStudy).c_str(), alive, int(goals.size()), peak, qualified);
+                       p.setup ? "当前选择" : workflow::target(mkStudy).c_str(), alive, int(goals.size()), peak, qualified);
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("符合遗传条件要求完整命中、健康全 7 和近交不超过 10%%，不代表已有配偶。");
     if (alive < int(goals.size())) ImGui::TextWrapped("缺失部位可改选，暂时没有替代时可选“不指定”，其余目标保留。");
     ImGui::Checkbox("持续探索新变异（满十后继续）", &explore);
@@ -76,11 +92,10 @@ void mkTargetPicker() {
         if (ImGui::Button("确认清空")) { goals.clear(); ImGui::CloseCurrentPopup(); }
         ImGui::EndPopup();
     }
-    if (goals != h.targets.goals || explore != h.explore) {
-        if (mkStudy.choose(s, profiles, goals, explore)) {
-            mkLastRooms = {};
-            mkAvailability = {};
-            controller.updated = controller.stableSince = 0;
-        }
+    if (p.setup) {
+        p.goals = std::move(goals);
+        p.explore = explore;
+    } else if (goals != h.targets.goals || explore != h.explore) {
+        mkSaveTargets(goals, explore);
     }
 }

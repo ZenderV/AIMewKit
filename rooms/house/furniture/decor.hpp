@@ -66,7 +66,7 @@ inline bool agrees(const Effects& a,const Effects& b){
 // FurnitureGrid::recompute (2EAD94..2EAED3). Read only, and discard the
 // entire suggestion if the live furniture and cats cannot explain every room.
 template<class Reader>
-Scan read(const RoomSnapshot& s,const World& w,Reader& mem){
+Scan read(const RoomSnapshot& s,const World& w,Reader& mem,bool collecting=false){
     if(!s.valid||!s.in_house||s.suspended||!s.scene||!w.effects||w.rooms.empty())return {};
     Id table=0,list=0,items=0;unsigned count=0;
     if(!mem.get(s.scene+0x20,table)||!table||!mem.get(table+0x3f00,list)||!list||
@@ -112,7 +112,8 @@ Scan read(const RoomSnapshot& s,const World& w,Reader& mem){
        !mem.get(list+12,n)||n!=count||!mem.get(list+16,next)||next!=items)return {};
     if(!out.waste&&!out.layout.load(w,out.pieces)){
         out.layoutMismatch=true;
-        return out;
+        // A confirmed pickup needs verified records, not a free destination.
+        if(!collecting)return out;
     }
     out.stock=inventory(s.scene,table,mem,seen);
     out.valid=true;return out;

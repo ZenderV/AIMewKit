@@ -38,12 +38,12 @@ void mkDailyPoll(){
     if(previous!=status&&!key.empty()){Log("MK_PLAYER "+status);previous=status;}
 }
 #endif
-void playerStart(PlayerClick::Mode mode){
+void playerStart(PlayerClick::Mode mode,bool initialize=false){
     // Never interrupt a submitted move, a donation or an existing click.
     if(clickRun.mode||mk.running||mkRemains.id||delivery.pending||mewkit::furniture::busy())return;
     const auto& s=g_snapshot;
     Log(mode==PlayerClick::Box?"MK_INPUT 选猫出征":"MK_INPUT 一键布置");
-    clickRun={};clickRun.db=s.cat_database;clickRun.day=s.game_day;clickRun.scene=s.scene;
+    clickRun={};clickRun.initialize=initialize;clickRun.db=s.cat_database;clickRun.day=s.game_day;clickRun.scene=s.scene;
     clickRun.generation=s.generation;
     clickRun.menu=mewkit::clean::menuGeneration.load();
     if(profileDb==s.cat_database&&profileMenu==clickRun.menu)clickRun.slot=slotName;
@@ -51,8 +51,8 @@ void playerStart(PlayerClick::Mode mode){
     clickRun.starting=true;clickRun.expires=GetTickCount64()+6000;
     mkPlayerReady(false);
 }
-void playerPanelArrange(){
-    g_open=false;playerStart(PlayerClick::Arrange);
+void playerPanelArrange(bool initialize){
+    g_open=false;playerStart(PlayerClick::Arrange,initialize);
 }
 void playerHud(){
     if(!g_open)playerPanel.leave();

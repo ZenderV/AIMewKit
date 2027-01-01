@@ -86,12 +86,12 @@ size_t replay(const std::string& input,const std::string& response){
 
 // Feed synthetic scans into the actual host control flow. No game hooks.
 World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today today,
-           f::Job scan,px::PlayerStudy mkStudy,std::string slotName){
+           f::Job scan,px::PlayerStudy mkStudy,std::string slotName,bool initialize=false){
     struct {
         px::LivePlan live;
         pf::Run pf;
         workflow::Run flow;
-        bool checkFurniture=false,retriedDecor=false,furnished=false;
+        bool checkFurniture=false,retriedDecor=false,initialize=false,furnished=false;
         std::set<Id> moved;
         std::string decorKey;
         Id scanSince=0;
@@ -113,6 +113,46 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
     auto tick=[&](f::Job next)->bool{
 #include "player_pf_apply.inl"
     };
+    if(initialize){
+        // Start with a matching ledger. Only this click may force a full reset.
+        pf::Ledger old{slotName,pf::stageFor(s,world,mkStudy),s.game_day,int(world.rooms.size()),pf::index(scan)};
+        CHECK(same_day::write(path,old.encode()));
+        run.initialize=true;run.flow.begin(false,now);
+        int lifts=0,puts=0,over=0;
+        auto placed=[](const auto& i){return !i.room.empty();};
+        const auto original=std::count_if(scan.items.begin(),scan.items.end(),placed);
+        for(int t=0;t<500&&!run.furnished;++t){
+            while(pf::worker.busy())Sleep(1);
+            if(!run.live.project(s,world,today))++over;
+            tick(scan);
+            CHECK(!stopped);
+            if(!run.checkFurniture)continue;
+            auto& req=f::job;
+            auto& i=scan.items.at(req.index);
+            CHECK(i.id==req.items[req.index].id&&f::phase==f::Queued);
+            auto stats=decor::Piece{"",i.key,bool(i.flags&2)}.stats();
+            if(req.room.empty()){
+                CHECK(!i.room.empty()&&!puts);
+                world.rooms.at("room:"+i.room).sum.add(stats,-1);
+                ++lifts;
+            }else{
+                CHECK(i.room.empty()&&lifts==original);
+                world.rooms.at("room:"+req.room).sum.add(stats);
+                ++puts;
+            }
+            i.room=req.room;i.grid=req.grid;i.actor=req.grid?i.record+1:0;i.x=req.x;i.y=req.y;
+            std::reverse(scan.items.begin(),scan.items.end());
+            f::phase=f::Applied;now+=500;
+        }
+        CHECK(run.furnished&&lifts==original&&run.live.project(s,world,today));
+        CHECK(pf::same(pf::previous(path,old).rows,pf::index(scan),false));
+        CHECK(std::none_of(scan.items.begin(),scan.items.end(),pf::storedBox));
+        run.pf={};run.initialize=run.furnished=false;
+        CHECK(!tick(scan)&&run.furnished&&!run.pf.started());
+        std::cout<<"setup: lifted="<<lifts<<" placed="<<puts<<" drawer="<<scan.items.size()-puts
+                 <<" temporary capacity gaps="<<over<<" unchanged second click OK\n";
+        return world;
+    }
     if(std::any_of(scan.items.begin(),scan.items.end(),pf::storedBox)){
         // An old cabinet in an otherwise unchanged ledger must still trigger.
         pf::Ledger old{slotName,pf::stageFor(s,world,mkStudy),s.game_day,int(world.rooms.size()),pf::index(scan)};
@@ -368,6 +408,13 @@ void fixture(){
     CHECK(f::resolve(f::Outcome::Conflict,0,false)==f::Action::Stop);
     auto key="steamcampaign01-"+std::string(16,'c');
     click(s,genes,w,a,job,h,key);
+    auto legacy=job;
+    auto& outside=legacy.items.front();
+    outside.room="Attic";outside.grid=2;outside.actor=outside.record+1;outside.x=35;
+    auto house=w;house.rooms.at("room:Attic").sum.add(decor::catalog().at(outside.key).value);
+    legacy.items.push_back(item(4,"special_foodbox"));
+    legacy.items.push_back(item(5,"special_foodbox"));
+    click(s,genes,house,a,legacy,h,key,true);
     pf::Ledger now{key,"single",10,2,pf::index(job)};
     CHECK(now.added({}).size()==3);
     auto old=pf::Ledger::decode(now.encode(),key);

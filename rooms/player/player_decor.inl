@@ -7,13 +7,14 @@ bool mkArrangeFurniture(ULONGLONG now){
     using namespace mewkit;
     namespace f=mewkit::furniture;
     auto& run=clickRun;
-    if(!run.guestsDone||run.furnished||!preferences.furnish||run.approved||run.waiting)return false;
+    if(!run.guestsDone||run.furnished||(!preferences.furnish&&!run.initialize)||run.approved||run.waiting)return false;
     auto& s=g_snapshot;
     auto stop=[&](const std::string& why){
         Log("MK_FURN stop "+why+" code="+std::to_string(f::error));
         controller.pause(why);return true;
     };
     auto skipRest=[&](const std::string& why){
+        if(run.initialize)return stop(why);
         Log("MK_FURN skip remaining "+why);
 #ifdef MK_PX_LIVE
         run.flow.skip(why);
@@ -28,7 +29,11 @@ bool mkArrangeFurniture(ULONGLONG now){
     };
     if(run.checkFurniture&&f::busy())return true;
     MKDecorReader reader;
-    auto scan=decor::read(s,world,reader);
+    bool collecting=false;
+#ifdef MK_PF_LIVE
+    collecting=run.initialize&&run.live.pinned&&(!run.pf.ready||run.pf.lifting());
+#endif
+    auto scan=decor::read(s,world,reader,collecting);
     if(!scan.valid||!scan.stock.valid||scan.waste){
         if(settling())return true;
 #ifdef MK_PF_LIVE
@@ -41,6 +46,7 @@ bool mkArrangeFurniture(ULONGLONG now){
 #endif
         if(!run.checkFurniture)return skipRest("房间家具或抽屉暂不可读");
         Log("MK_FURN scan valid="+std::to_string(scan.valid)+" drawer="+std::to_string(scan.stock.valid));
+        if(run.initialize)return stop("收纳回执未核实，请检查房间和抽屉后重试");
         return stop("家具或抽屉状态未能核实。可在锁猫面板关闭自动摆家具后重试");
     }
     f::Job next;

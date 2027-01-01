@@ -47,7 +47,7 @@ python -B -X utf8 -m tests.furniture_sim
 
 [预览接口](home/furniture/native.py)接收预计留家的猫群、阶段、房间用途、配对和新增家具。返回当前得分、理论上界、利用率、目标值、候选比较和操作清单，不会修改输入场景。可参考[摆放、重复布置和阁楼扩容示例](../tests/furniture_sim.py)。
 
-该接口使用 [PF2 输入](home/furniture/observations.py)。玩家版还会传入组合目标和探索房信息，执行储藏柜调度并核对游戏回执。旧档初始化目前仅完成离线回放，尚未实机测试。
+该接口使用 [PF2 输入](home/furniture/observations.py)。玩家版还会传入组合目标和探索房信息，执行储藏柜调度并核对游戏回执。旧档初始化的实测范围见[更新说明](../docs/CHANGELOG.md)。
 
 ## 模块与边界
 

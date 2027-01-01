@@ -79,6 +79,7 @@ struct Model {
                 lhs.data(),rhs.data(),starts.data(),indices.data(),values.data(),types.data())>=0,"invalid model");
             require(Highs_run(h)>=0,"solver failed");
             int status=Highs_getModelStatus(h);
+            if(status==kHighsModelStatusInfeasible && discrete) return 0;
             if(status==kHighsModelStatusInfeasible && !attempt) continue;
             if(status!=kHighsModelStatusOptimal) {
                 int feasible=0;
@@ -158,6 +159,16 @@ inline pair<double,Delta> optimize(const Home& home,const Problem& p,const Suppl
     }
     double base=p.score(p.now);
     if(columns.empty() || !p.total) return {base,{}};
+    // After a full pickup the empty room can be below capacity. Reserve the
+    // missing seats in actual placements, without changing the score bound.
+    if(integer) for(int r=0;r<home.count();++r) {
+        const auto& room=home.rooms[r];
+        const double missing=room.live-4-room.value[C];
+        if(room.live>4 && missing>0) {
+            int row=rowFor(home.key(r,C));
+            model.rows[row].rhs=-missing;
+        }
+    }
     // Price the complete final room so losing an existing benefit has a cost.
     for(int i:p.order) for(double cap:{p.basic[i],p.need[i]}) if(cap>0) {
         int from=rowFor(i),j=model.row(p.now[i]);

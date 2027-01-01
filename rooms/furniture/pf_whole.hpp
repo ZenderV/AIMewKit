@@ -147,6 +147,12 @@ inline Result plan(const Home& home,const Problem& p,bool global,double upper) {
     auto value=[&](const Moves& moves) {
         auto now=p.update(home,moves);
         require(p.safe(now),"protected floor");
+        // A one-piece local fallback can still leave a room short of seats.
+        for(int r=0;r<home.count();++r) {
+            const auto& room=home.rooms[r];
+            int c=home.key(r,C);
+            if(room.live>4 && room.value[C]+now[c]-p.now[c]<room.live-4) return base;
+        }
         return p.score(now);
     };
     Moves local=localPlan(grid,p,!global);

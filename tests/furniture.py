@@ -4,17 +4,18 @@ import ctypes
 from pathlib import Path
 
 
-def room(width=3, height=2, *, now=0, health=0, main=0, invalid=0, pieces="0", blocked=False, name="Attic"):
+def room(width=3, height=2, *, now=0, health=0, main=0, residents=None, invalid=0, pieces="0", blocked=False, name="Attic"):
     grid = "".join(
         "2" if blocked or x in (0, width + 1) or y in (0, height + 1) else "0"
         for y in range(height + 2)
         for x in range(width + 2)
     )
-    return f"{name} {width} {height} {grid} {invalid} {pieces} 0 0 {health} {now} 0 {main} {main} {main} 0 0 0 0 -1"
+    n = main if residents is None else residents
+    return f"{name} {width} {height} {grid} {invalid} {pieces} 0 0 {health} {now} 0 {n} {n} {main} 0 0 0 0 -1"
 
 
-def item(name="chair", *, special=0, health=0, appeal=1, stock=1, batch=1, support=-1):
-    return f"{name} {special} 0 0 {health} {appeal} 1 0 0 1 1 0 {support} {stock} {batch}"
+def item(name="chair", *, special=0, comfort=0, health=0, appeal=1, stock=1, batch=1, support=-1):
+    return f"{name} {special} {comfort} 0 {health} {appeal} 1 0 0 1 1 0 {support} {stock} {batch}"
 
 
 def verify(path):
@@ -38,6 +39,11 @@ def verify(path):
     assert not plan(room(now=10), item(stock=0, batch=0), mode="new")
     assert not plan(room(), item(special=1), mode="new")
     assert plan(room(), item(), mode="global") == ["Attic chair 1 1"]
+    # One free tile after pickup. Appeal cannot displace the fifth resident.
+    seat = item(comfort=1, appeal=0)
+    lamp = item("lamp", appeal=5)
+    assert plan(room(1, 1, residents=5), seat, lamp, mode="global") == ["Attic chair 1 1"]
+    assert not plan(room(1, 1, residents=6), seat, lamp, mode="global")
     assert not plan(room(blocked=True), item(), mode="global")
     assert not plan(room(1, 1), item(support=0), mode="global")
     assert not plan(room(invalid=1), item(), mode="skip")

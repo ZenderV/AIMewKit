@@ -179,7 +179,9 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
         CHECK(run.pf.lab.owned.rows.empty());
         CHECK(arrange(-1)==0);
         h.explore=true;++h.targets.generation;
-        CHECK(arrange(1)==1);
+        // After withdrawal the health idol is part of the main room's
+        // reserved baseline. Reopening must respect that baseline too.
+        CHECK(arrange(1)==(compensate?0:1));
         std::cout<<"PF3 verified host receipts, duplicate review, stop and reopen OK\n";
         return world;
     }

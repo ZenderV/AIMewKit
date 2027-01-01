@@ -15,8 +15,8 @@ struct Repack {
             require(original[r].load(grid,r,pieces),"original placement");
             for(int i=0;i<int(pieces.size());i++) {
                 auto& item=h.catalog[pieces[i].id];
-                bool locked=!item.mobile();
-                for(int j:original[r].above[i]) locked|=!h.catalog[pieces[j].id].mobile();
+                bool locked=!h.movable(pieces[i]);
+                for(int j:original[r].above[i]) locked|=!h.movable(pieces[j]);
                 if(locked) fixed[r].push_back(pieces[i]);
                 else {
                     mobile[r].insert(i);
@@ -82,10 +82,11 @@ struct Repack {
     }
     Moves whole(const Problem& p,string& status,int& attempts) {
         Cuts cuts;
+        map<int,int> pressure;
         status="blocked";
         for(int a=1;a<=4;a++) {
             attempts=a;
-            Delta delta=optimize(h,p,supply,true,cuts).second;
+            Delta delta=optimize(h,p,supply,true,cuts,-1,pressure).second;
             set<int> changed;
             for(auto& [key,n]:delta) if(n) changed.insert(key.first);
             if(changed.empty()) {if(a==1) status="flat"; return {};}
@@ -95,10 +96,14 @@ struct Repack {
             for(int r=0;r<h.count();r++) {
                 if(!changed.count(r)) {
                     for(auto& key:supply.order) if(key.first==r) for(int i:supply.placed.at(key)) {
-                        auto [id,at]=h.rooms[r].pieces[i];
+                        auto [id,at,pinned]=h.rooms[r].pieces[i];
                         layout.push_back({r,id,at});
                     }
                 } else if(!packRoom(grid,r,fixed[r],groups[r],layout)) {
+                    if(h.lab>=0) {
+                        // Price space only where the candidate failed to fit.
+                        ++pressure[r];fit=false;continue;
+                    }
                     map<Effect,int> weight;
                     for(int id:groups[r]) {
                         auto& item=h.catalog[id];

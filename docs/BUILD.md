@@ -47,7 +47,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --shared-player --test
 ~~~
 
-输出目录为 `build/beta-27561992/player-0.2.0-dev.6/`。两个开发构建选项互斥，都不会生成发布包。构建和专项测试不启动游戏。
+输出目录为 `build/beta-27561992/player-0.2.0-dev.7/`。两个开发构建选项互斥，都不会生成发布包。构建和专项测试不启动游戏。
 
 在家园查看步骤和已确认数量，猫舍设置页可查看本次会话最近一次操作。中断后先核对游戏中的猫咪、出征箱和家具，等正在执行的操作结束，再重新点击。详见[工作流与操作提示](ALGORITHMS.md#dev35-工作流与操作提示)。
 

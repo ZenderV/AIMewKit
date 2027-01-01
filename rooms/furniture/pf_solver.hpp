@@ -1,5 +1,5 @@
 #pragma once
-#include "pf_model.hpp"
+#include "pf_grid.hpp"
 #include <limits>
 #include "interfaces/highs_c_api.h"
 
@@ -27,7 +27,7 @@ inline Supply relaxed(const Home& home) {
         int i=0;
         for(auto piece:home.rooms[r].pieces) {
             auto& item=home.catalog[piece.id];
-            if(item.mobile()) supply.include(r,item.value,i);
+            if(home.movable(piece)) supply.include(r,item.value,i);
             ++i;
         }
     }
@@ -100,7 +100,7 @@ struct Model {
     }
 };
 inline pair<double,Delta> optimize(const Home& home,const Problem& p,const Supply& supply,
-                                    bool integer=false,const Cuts& cuts={},int budget=-1) {
+                                    bool integer=false,const Cuts& cuts={},int budget=-1,const map<int,int>& pressure={}) {
     set<Effect> types;
     for(auto& [t,v]:supply.drawer) types.insert(t);
     for(auto& [key,v]:supply.placed) types.insert(key.second);
@@ -110,6 +110,21 @@ inline pair<double,Delta> optimize(const Home& home,const Problem& p,const Suppl
         if(effectRows[i]<0) effectRows[i]=model.row(p.now[i]-p.floor(i));
         return effectRows[i];
     };
+    // Filter impossible room loads before packing. A failed pack retries
+    // with no extra support demand and a preference for a smaller footprint.
+    vector<int> space(home.count(),-1),support(home.count(),-1);
+    if(home.lab>=0) for(int r=0;r<home.count();++r) {
+        const auto& room=home.rooms[r];
+        Board board(room);
+        double free=board.empty.free.count();
+        double tops=(board.empty.free&(board.empty.tops<<board.stride)).count();
+        for(auto piece:room.pieces) {
+            free-=home.catalog[piece.id].value[Area];
+            tops-=home.catalog[piece.id].value[Load];
+        }
+        space[r]=model.row(max(0.,free));
+        support[r]=model.row(pressure.count(r)?0.:max(0.,tops));
+    }
     vector<pair<Key,int>> columns;
     for(auto t:types) {
         int inStock=supply.drawer.count(t)?int(supply.drawer.at(t).size()):0;
@@ -117,14 +132,21 @@ inline pair<double,Delta> optimize(const Home& home,const Problem& p,const Suppl
         int total=inStock,available=-1;
         for(int r=0;r<home.count();r++) total+=placed(r);
         for(int r=0;r<home.count();r++) for(int sign:{-1,1}) {
+            if(t[E] && r!=home.lab) continue;
             Key key{r,t};
             int limit=sign==-1?placed(r):cuts.count(key)?min(total,cuts.at(key)):total;
             if(!limit) continue;
-            int col=model.column(integer?.0001:0.,limit);
+            double cost=integer?.0001:0.;
+            if(pressure.count(r)) cost+=pressure.at(r)*sign*t[Area]/(4*p.total);
+            int col=model.column(cost,limit);
             columns.emplace_back(key,sign);
             if(available<0) available=model.row(inStock);
             model.rows[available].terms.emplace_back(col,sign);
-            for(int k=0;k<4;k++) if(t[k]) {
+            if(space[r]>=0) {
+                model.rows[space[r]].terms.emplace_back(col,sign*t[Area]);
+                model.rows[support[r]].terms.emplace_back(col,sign*t[Load]);
+            }
+            for(int k=C;k<=E;k++) if(t[k]) {
                 int j=rowFor(home.key(r,k));
                 model.rows[j].terms.emplace_back(col,-sign*t[k]);
             }

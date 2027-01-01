@@ -63,7 +63,7 @@ inline Problem targets(const Home& home) {
     for(int r=0;r<home.count();++r) {
         auto& room=home.rooms[r];
         for(int k=0;k<4;k++) p.now[home.key(r,k)]+=room.value[k];
-        for(auto piece:room.pieces) account(home.catalog[piece.id],1,r);
+        for(auto piece:room.pieces) if(!piece.pinned) account(home.catalog[piece.id],1,r);
     }
     for(int i=0;i<home.size();i++) fixed[i]+=p.now[i];
     vector<int> priority(home.count(),home.count()+1);
@@ -75,7 +75,7 @@ inline Problem targets(const Home& home) {
         double fixedPenalty=room.negativeHealth;
         for(auto piece:room.pieces) {
             const auto& item=home.catalog[piece.id];
-            if(item.mobile()) fixedPenalty+=min(0.,item.value[H]);
+            if(home.movable(piece)) fixedPenalty+=min(0.,item.value[H]);
         }
         levels[h]=health(room,fixed[h]+fixedPenalty+supply[H]);
         Tier safety=conflict(room);
@@ -105,7 +105,7 @@ inline Problem targets(const Home& home) {
             reserve[h]=min(room.value[H],levels[h][1]);
         }
     }
-    levels.back()=home.stage=="grow"?Tier{1,5,10}:
+    levels[home.key(0,A)]=home.stage=="grow"?Tier{1,5,10}:
         home.stage=="seven" || production==1?Tier{5,20,40}:production==0?Tier{20,40,60}:Tier{};
     // Reserve existing effects only after evaluating every room against the same inventory.
     for(int r=0;r<home.count();r++) if(priority[r]<=home.count()) {
@@ -150,6 +150,14 @@ inline Problem targets(const Home& home) {
                 p.now[i]-=offset; p.order.push_back(i);
             }
         }
+    }
+    if(home.lab>=0) {
+        int i=home.key(home.lab,E);
+        p.now[i]=home.rooms[home.lab].value[E];
+        double available=p.now[i];
+        for(int j=0;j<int(home.catalog.size());++j) available+=home.stock[j]*home.catalog[j].value[E];
+        p.basic[i]=p.need[i]=min(50.,available);
+        p.order.push_back(i);
     }
     p.total=sum(p.need)+sum(p.basic);
     return p;

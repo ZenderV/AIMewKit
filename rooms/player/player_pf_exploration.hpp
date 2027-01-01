@@ -55,36 +55,6 @@ struct Exploration {
     }
 };
 
-inline Replay placeOne(const Demand& demand, const Job& job, const World& w) {
-    auto home = puref::parse(demand.input.c_str());
-    std::vector<int> vacancies;
-    for (auto& room : home.rooms) {
-        auto key = "room:" + room.name;
-        auto& sum = w.rooms.at(key).sum;
-        auto it = demand.vacancies.find(key);
-        vacancies.push_back(it == demand.vacancies.end() || sum.risk > 0 || sum.health < 0 ? 0 : it->second);
-    }
-    auto lab = px2::explorationRoom(w);
-    auto plan = arrangeLab(home, lab.empty() ? "" : lab.substr(5), 50, vacancies);
-    Replay result;
-    if (plan.empty()) return result;
-    result.finalRows = index(job);
-    for (auto move : plan) {
-        auto& key = home.catalog.at(move.id).name;
-        auto& room = home.rooms.at(move.room);
-        auto& def = definition(key);
-        auto it = std::find_if(job.items.begin(), job.items.end(), [&](const Item& i) {
-            return i.key == key && !(i.flags & 2) && i.record && !i.grid && result.finalRows.at(i.id).room.empty();
-        });
-        if (it == job.items.end()) return {};
-        Step step{it->id, room.name, move.at % room.stride() - def.left, move.at / room.stride() - def.bottom};
-        result.steps.push_back(step);
-        apply(result.finalRows.at(it->id), step);
-    }
-    result.mode = "explore";
-    return result;
-}
-
 // Lift dependents first. Repack only ordinary movable dependents in the same
 // room, keeping every unrelated piece and the exact identity of each copy.
 inline Replay liftItems(const Demand& demand, const Job& job, const Rows& owned) {

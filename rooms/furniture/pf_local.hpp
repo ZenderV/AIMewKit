@@ -39,8 +39,8 @@ inline Moves insert(Grid& grid,const Home& state,int r,int id,int limit) {
             Surface cur=scene.surface;
             bool valid=true;
             for(int i:ids) {
-                auto [item,at]=pieces[i];
-                if(!state.catalog[item].mobile()) { valid=false;break; }
+                auto [item,at,pinned]=pieces[i];
+                if(!state.movable(pieces[i])) { valid=false;break; }
                 cur.drop(grid.pattern(r,item),at);
             }
             if(!valid || !cur.candidates(p)[n]) continue;
@@ -64,6 +64,7 @@ inline Moves addition(Grid& grid,const Home& h,const Problem& p,int budget) {
     vector<std::tuple<double,string,int,int>> options;
     for(int id=0;id<int(h.catalog.size());id++) if(h.stock[id] && h.catalog[id].mobile()) {
         for(int r=0;r<h.count();r++) {
+            if(h.catalog[id].value[E] && r!=h.lab) continue;
             auto v=p.update(h,{{r,id,0}});
             double gain=p.score(v)-start;
             if(gain>eps && p.safe(v)) options.emplace_back(-gain,h.rooms[r].name,id,r);
@@ -113,7 +114,7 @@ inline Moves arrange(Grid& grid,const Supply& supply,const Delta& delta,Cuts& cu
     });
     auto priority=[&](const Key& key) {
         auto& item=h.catalog[pool.at(key.second).at(0)];
-        return make_tuple(!item.shelf(),-int(item.body.size()));
+        return make_tuple(h.lab>=0 && item.value[H]<0,!item.shelf(),-int(item.body.size()));
     };
     std::stable_sort(add.begin(),add.end(),[&](auto& a,auto& b){return priority(a)<priority(b);});
     Cuts placed;
@@ -151,8 +152,7 @@ inline Moves localPlan(Grid& grid,const Problem& p,bool delivery) {
         auto& pieces=h.rooms[r].pieces;
         require(scene.load(grid,r,pieces),"invalid local input");
         for(int i=0;i<int(pieces.size());i++) {
-            auto& item=h.catalog[pieces[i].id];
-            if(item.mobile() && scene.above[i].empty()) supply.include(r,item.value,i);
+            if(h.movable(pieces[i]) && scene.above[i].empty()) supply.include(r,h.catalog[pieces[i].id].value,i);
         }
     }
     Cuts cuts;

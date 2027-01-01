@@ -36,8 +36,7 @@ struct Run {
     size_t cursor=0;
     bool ready=false;
     Exploration lab;
-    int placements=0;
-    bool review=false,labPlan=false;
+    bool review=false;
     bool repairing()const{return plan.mode=="repair";}
     bool started()const{return ticket!=0||ready;}
     bool complete()const{return ready&&cursor==plan.steps.size();}

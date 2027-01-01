@@ -8,7 +8,8 @@ struct Demand {
 };
 
 inline Demand demand(const RoomSnapshot& s, const Profiles& g, const World& w, const Today& plan,
-                     const px::PlayerStudy& study, const Job& job, const std::set<Id>& delivered) {
+                     const px::PlayerStudy& study, const Job& job, const std::set<Id>& delivered,
+                     const Rows& owned = {}) {
     auto& history = study.record.history;
     if (!history.active) return {packet(s, g, w, plan, job, stageFor(s, w, study), delivered), {}};
     const auto& sel = history.targets;
@@ -65,6 +66,7 @@ inline Demand demand(const RoomSnapshot& s, const Profiles& g, const World& w, c
     }
     d.input.replace(0, 3, "PF3");
     d.input += annotations.str() + "\n";
+    if (history.explore) includeLab(d.input, s, w, plan, job, d.vacancies, owned);
     return d;
 }
 } // namespace mewkit::pf

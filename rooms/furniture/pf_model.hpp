@@ -25,9 +25,10 @@ using std::max;
 using std::min;
 using std::make_tuple;
 using std::pair;
-using Effect = array<double,4>;
+// Occupied cells distinguish otherwise identical bundles in a packed house.
+using Effect = array<double,7>;
 using Tier = array<double,3>;
-enum { C, S, H, A };
+enum { C, S, H, A, E, Area, Load };
 using Key = pair<int,Effect>;
 constexpr double eps = 1e-8;
 inline void require(bool ok, const char* what) {
@@ -40,7 +41,7 @@ struct Item {
     bool special=false;
     vector<Tile> body,feet;
     bool mobile() const {
-        return !special && *std::max_element(value.begin(),value.end())>0;
+        return !special && *std::max_element(value.begin(),value.begin()+Area)>0;
     }
     bool shelf() const {
         return std::any_of(body.begin(),body.end(),[](auto t){return t.kind==2;});
@@ -57,7 +58,7 @@ struct Resident {
     array<int,7> stats{};
     bool defect=false;
 };
-struct Piece { int id, at; };
+struct Piece { int id, at; bool pinned=false; };
 struct Room { bool transfer=false,sole=false,combined=false;
     string name, grid;
     int w=0,h=0,invalid=0;
@@ -74,13 +75,14 @@ struct Room { bool transfer=false,sole=false,combined=false;
 };
 struct Home {
     string stage;
-    int carriers=0;
+    int carriers=0, lab=-1;
     vector<Item> catalog;
     vector<int> stock,delivery;
     vector<Room> rooms;
     int count() const { return int(rooms.size()); }
-    int key(int r,int k) const { return k==A ? 3*count() : 3*r+k; }
-    int size() const { return 3*count()+1; }
+    bool movable(const Piece& p) const { return !p.pinned && catalog[p.id].mobile(); }
+    int key(int r,int k) const { return k>=A ? 3*count()+k-A : 3*r+k; }
+    int size() const { return 3*count()+1+(lab>=0); }
 };
 struct Move {
     int room,id,at,index=-1;
@@ -119,7 +121,7 @@ struct Problem {
     }
     vector<double> update(const Home& home,const Moves& moves) const {
         auto v=now;
-        for(auto m:moves) for(int k=0;k<4;k++)
+        for(auto m:moves) for(int k=0;k<=(m.room==home.lab?E:A);k++)
             v[home.key(m.room,k)]+=(m.store()?-1:1)*home.catalog[m.id].value[k];
         return v;
     }

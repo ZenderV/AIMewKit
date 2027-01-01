@@ -22,16 +22,22 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     click(s, g, w, a, job, study, slot);
     f::Job sample;
     sample.items = {item(5, "set_sewer_sink")};
+    auto solve = [](const pf::Demand& d, const f::Job& job) {
+        return pf::preflight(d.input, solver(d.input.c_str()), job, {});
+    };
     auto labPlan = [&] {
         a.projected = w.rooms;
         auto d = pf::demand(s, g, w, a, study, sample, {});
-        auto result = pf::placeOne(d, sample, w);
+        auto result = solve(d, sample);
         px::LivePlan locked;
         locked.fixed = a;
         if (!result.steps.empty()) CHECK(pf::safeAfter(pf::index(sample), result.finalRows, s, w, locked));
         return result;
     };
+    // A main room keeps its reserved health tier under joint scoring.
     w.rooms.at(lab).sum.health = 5;
+    CHECK(labPlan().steps.empty());
+    w.rooms.at(lab).sum.health = 12;
     CHECK(labPlan().steps.size() == 1);
     w.rooms.at(lab).sum.health = 0;
     CHECK(labPlan().steps.empty());
@@ -62,7 +68,7 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     auto home = puref::parse(demand.input.c_str());
     CHECK(home.carriers == 1 && home.rooms.front().transfer && home.rooms.front().sole);
     rejects([&] { puref::parse((demand.input + " junk").c_str()); });
-    auto place = pf::placeOne(demand, job, w);
+    auto place = solve(demand, job);
     CHECK(place.steps.size() == 1 && place.steps[0].id == 2 && place.steps[0].room == lab.substr(5));
     auto& chair = job.items.at(1);
     pf::apply(chair, place.steps[0]);
@@ -72,8 +78,39 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     w.rooms.at(lab).tenRoom = -1;
     a.projected = w.rooms;
     auto next = pf::demand(s, g, w, a, study, job, {});
-    CHECK(pf::placeOne(next, job, w).steps.empty());
+    CHECK(solve(next, job).steps.empty());
     CHECK(std::string(solver(next.input.c_str())).find("error") != 0);
+    {
+        // Hold ordinary utility at 100%. A shortfall in this room can still
+        // open the drawer, but exactly 90% must leave old stock untouched.
+        auto house = w;
+        auto fixed = a;
+        auto copies = job;
+        copies.items.push_back(item(4, chair.key));
+        copies.items.push_back(item(5, chair.key));
+        auto& z = house.rooms.at(lab).sum;
+        z.comfort = z.health = z.stim = z.appeal = 100;
+        auto request = [&](int evolution, const pf::Rows& owned = {}) {
+            z.evolution = evolution;
+            fixed.projected = house.rooms;
+            return pf::demand(s, g, house, fixed, study, copies, {}, owned);
+        };
+        auto low = request(44);
+        auto state = puref::parse(low.input.c_str());
+        CHECK(state.lab >= 0 && state.rooms[state.lab].pieces.front().pinned);
+        auto automatic = puref::parse(request(44, {{2, chair}}).input.c_str());
+        CHECK(!automatic.rooms[automatic.lab].pieces.front().pinned);
+        auto refill = solve(low, copies);
+        CHECK(refill.before > .90 && refill.mode == "global" && !refill.steps.empty());
+        CHECK(pf::equal(refill.finalRows.at(2), chair));
+        for (auto& step : refill.steps) CHECK(step.room == lab.substr(5));
+        auto enough = solve(request(45), copies);
+        CHECK(enough.mode == "new" && enough.steps.empty());
+        auto off = study;
+        off.record.history.explore = false;
+        auto idle = pf::demand(s, g, house, fixed, off, copies, {});
+        CHECK(puref::parse(idle.input.c_str()).lab < 0 && solve(idle, copies).steps.empty());
+    }
     auto path = std::filesystem::current_path() / "explore-test.txt";
     pf::Ledger now{slot, "single", 11, 3, pf::index(job)};
     pf::Exploration ledger;
@@ -98,5 +135,5 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     reload.load(path, now);
     CHECK(reload.owned.rows.empty() && pf::withdraw(next, job, reload.owned.rows).steps.empty());
     CHECK(std::filesystem::remove(path));
-    std::cout << "PF3 transfer, sole source, placement, protected stock, review and withdrawal OK\n";
+    std::cout << "PF3/PF4 transfer, joint layout, 90% boundary, ownership and withdrawal OK\n";
 }

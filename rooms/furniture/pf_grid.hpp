@@ -100,13 +100,13 @@ struct Scene {
         surface=board.empty;owner.fill(-1);
         parents.resize(size);above.resize(size);
         for(int i=0;i<size;++i) {
-            auto [id,n]=pieces[i]; auto& p=grid.pattern(r,id);
+            auto [id,n,pinned]=pieces[i]; auto& p=grid.pattern(r,id);
             if(n<0 || n>=board.limit || !p.allowed[n] || ((p.cells<<n)&~surface.free).any()) return false;
             surface.add(p,n);
             for(int k:p.solid) owner[n+k]=i;
         }
         for(int i=0;i<size;++i) {
-            auto [id,n]=pieces[i];
+            auto [id,n,pinned]=pieces[i];
             for(int k:grid.pattern(r,id).support) {
                 if(!surface.tops[n+k] || owner[n+k]==i) return false;
                 if(owner[n+k]>=0) parents[i].insert(owner[n+k]);
@@ -144,9 +144,9 @@ inline void replay(Grid& grid,Home& state,const Moves& moves) {
         auto& pieces=state.rooms[m.room].pieces;
         Scene current;
         require(current.load(grid,m.room,pieces),"invalid input surface");
-        require(state.catalog[m.id].mobile(),"moving fixed furniture");
+        require(state.catalog[m.id].mobile() && (!state.catalog[m.id].value[E] || m.room==state.lab),"moving fixed furniture");
         if(m.store()) {
-            require(m.index<int(pieces.size()) && pieces[m.index].id==m.id &&
+            require(m.index<int(pieces.size()) && pieces[m.index].id==m.id && !pieces[m.index].pinned &&
                 current.above[m.index].empty(),"removing a support");
             pieces.erase(pieces.begin()+m.index);
             ++state.stock[m.id];

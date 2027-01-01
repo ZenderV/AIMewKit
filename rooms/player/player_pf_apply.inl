@@ -22,7 +22,7 @@
                 return false;
             }
             work.added=work.expected.added(old);
-            auto demand=pf::demand(s,profiles,world,today,mkStudy,next,work.added);
+            auto demand=pf::demand(s,profiles,world,today,mkStudy,next,work.added,work.lab.owned.rows);
             work.input=demand.input;
             if(boxes){
                 work.plan=pf::placeStorage(demand,next,s,world,run.live);
@@ -31,11 +31,10 @@
             }
             if(!work.ready&&work.review){
                 if(!history.explore)work.plan=pf::withdraw(demand,next,work.lab.owned.rows);
-                else if(work.placements<12)work.plan=pf::placeOne(demand,next,world);
                 if(!work.plan.steps.empty()){
                     if(!pf::safeAfter(actual,work.plan.finalRows,s,world,run.live))
                         return skipRest("进化家具调整会影响分房，保留现有布局");
-                    work.ready=work.labPlan=true;
+                    work.ready=true;
                 }else{
                     work.lab.enabled=history.explore;
                     work.lab.reviewed=s.game_day;
@@ -50,7 +49,7 @@
         if(!work.ready){
             if(!pf::same(actual,work.expected.rows))return stop("规划期间家具已变化，请重新布置");
             if(pf::worker.busy())return true;
-            if(work.input!=pf::demand(s,profiles,world,today,mkStudy,next,work.added).input)
+            if(work.input!=pf::demand(s,profiles,world,today,mkStudy,next,work.added,work.lab.owned.rows).input)
                 return stop("规划期间房间或猫咪资料已变化，请重新布置");
             work.plan=pf::preflight(work.input,pf::worker.take(work.ticket),next,work.added);
             run.flow.planned();
@@ -77,9 +76,9 @@
             if(action==f::Action::Accept){
                 run.moved.insert(prev.items[prev.index].record);
                 work.accepted();run.retriedDecor=false;
-                if(work.labPlan){
+                if(history.active&&work.plan.mode!="storage"&&pf::ordinaryEvolution(prev.items[prev.index])){
                     const auto id=prev.items[prev.index].id;
-                    if(work.plan.mode=="explore"&&pf::ordinaryEvolution(actual.at(id)))
+                    if(history.explore&&!actual.at(id).room.empty())
                         work.lab.owned.rows[id]=actual.at(id);
                     else work.lab.owned.rows.erase(id);
                     work.lab.save(labPath);
@@ -104,9 +103,8 @@
             }
             if(!pf::same(actual,work.plan.finalRows)||!run.live.project(s,world,today))
                 return stop("最终布局或房效未通过复核，已停止布置");
-            if(work.labPlan||work.plan.mode=="storage"){
-                if(work.plan.mode=="explore")++work.placements;
-                work.cursor=0;work.ready=work.labPlan=false;work.plan={};
+            if(work.plan.mode=="withdraw"||work.plan.mode=="storage"){
+                work.cursor=0;work.ready=false;work.plan={};
                 controller.updated=controller.stableSince=0;g_last_poll=0;
                 return true;
             }

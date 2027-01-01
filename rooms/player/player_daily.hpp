@@ -102,7 +102,7 @@ inline void event(const std::string& msg) noexcept {
             if(q!=msg.npos)write("【Mod】投送 "+msg.substr(q+1));
             return;
         }
-        if(is("MK_PLAYER ")||is("MK_REMAINS result ")||is("MK_FURN ")||is("MK_CHECK ")||is("MK_MOVE ")||is("MK_CULL ")||
+        if(is("MK_PLAYER ")||is("MK_REMAINS result ")||is("MK_FURN ")||is("MK_PF ")||is("MK_CHECK ")||is("MK_MOVE ")||is("MK_CULL ")||
            is("Cat move:")||is("Cat action:")){
             auto line=msg;
             auto p=line.find(" seed=");

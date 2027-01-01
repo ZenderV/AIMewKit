@@ -105,7 +105,8 @@ void MKObserve(){
         const auto& t=mk.history.back();
 #ifdef MK_PLAYER
         // The native move succeeded even if the next cat or the final room audit fails.
-        if(executing==MKBatch::Admit&&t.source.empty()&&mk.same(g_snapshot)&&
+        // Manual moves use None. An empty source identifies an arrival in both paths.
+        if((executing==MKBatch::Admit||executing==MKBatch::None)&&t.source.empty()&&mk.same(g_snapshot)&&
            profileDb==mk.database&&profileMenu==mewkit::clean::menuGeneration&&
            controller.slot==slotName&&controller.owner==profileDb&&mkPrefsValid&&!mkDate.paused()){
             preferences.rememberArrival(mk.day,t.id);

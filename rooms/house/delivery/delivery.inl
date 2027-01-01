@@ -273,12 +273,14 @@ void mkGive(const mewkit::Today& plan,const mewkit::World&w){
         }
         d.receipt.capture(s,w,o,d.identity(o.cat));
         if(!mkReceiptFile(d.receipt,false)){d.stop("回执待查、身份重复或写入失败，已停用");return;}
-        d.last=s.game_day;
 #ifndef MK_PANEL_TEST
         if(!roomcats::QueueCatAction(s,o.cat,roomcats::CatActionKind::Donate,o.npc)){
-            d.stop("原生接收检查失败，停止且不重试");return;
+            d.stop(ledger::withdrawRejected(mkLedgerDir(),d.receipt)?
+                "本次投送未提交，猫仍在家。请稍后重试。":"投送未提交，记录未能撤回。请核对今日投送记录。");
+            return;
         }
 #endif
+        d.last=s.game_day;
         d.pending=true;d.deadline=GetTickCount64()+45000;
         if(d.awaitingDialogue())d.deadline=GetTickCount64()+600000;
         d.note="正在投送 #"+std::to_string(o.cat)+" 给 "+npcName(o.npc);

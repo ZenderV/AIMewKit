@@ -104,12 +104,12 @@ void playerHud(){
     if(clickRun.mode){
         if(button("停止后续操作",172)){
             Log("MK_INPUT 停止后续操作");if(mk.running)mkStop=true;
-            clickRun.end("已停止，已提交的操作可能完成");
+            clickRun.end("已停止后续操作。已提交的操作仍可能完成，请核对家园。");
         }
     }else{
         ImGui::BeginDisabled(busy);
         if(button("一键布置",108))playerStart(PlayerClick::Arrange);
-        hint("先清便，再将遗体交给风琴师（包括生前上锁的猫），未解锁时丢弃。再接新猫入屋、摆家具和分房。富余猫可永久投送给 NPC，含幼猫。请先锁猫。");
+        hint("先清便、处理遗体、接纳新猫和摆家具，再处理富余猫，最后调房。\n富余猫可能包括幼猫。送出无法撤销，请先锁定想留下的猫。");
         ImGui::SameLine();
         if(button("分房 / 锁猫",118)){playerPanel.leave();g_open=true;}
         hint("手动分房、锁猫和设置");
@@ -120,7 +120,8 @@ void playerHud(){
         ImGui::TextColored({1.f,.77f,.48f,1},"布置时直接投送富余活猫");
     if(!busy&&mkStudy.matches(s,slotName,profileMenu)&&mkAvailability.full&&
        mkAvailability.party==preferences.pureParty&&GetTickCount64()<=mkAvailability.next+1000)
-        ImGui::TextColored({.65f,.95f,.74f,1},"当前目标可满配出征 · %d 只",preferences.pureParty);
+        ImGui::TextColored({.65f,.95f,.74f,1},mkStudy.record.history.active?
+            "当前目标可满配出征 · %d 只":"全 7 可满配出征 · %d 只",preferences.pureParty);
 #endif
     finish(0);
     if(clickRun.waiting){
@@ -132,7 +133,7 @@ void playerHud(){
         ImGui::PushTextWrapPos(460*scale);
         ImGui::TextUnformatted(clickRun.prompt.c_str());
         ImGui::PopTextWrapPos();ImGui::PopStyleColor();
-        if(give)ImGui::TextColored({1,.96f,.84f,1},"点否将保留这只猫，本轮不再投送或丢弃。");
+        if(give)ImGui::TextColored({1,.96f,.84f,1},"点否保留这只猫，本轮不再送走其他活猫。");
         if(button(discard?"否，保留":give?"否，不投送":"取消",110)){
             Log(discard?"MK_INPUT 拒绝丢弃":give?"MK_INPUT 拒绝投送":"MK_INPUT 取消入箱");
 #ifdef MK_PX_LIVE
@@ -150,7 +151,9 @@ void playerHud(){
         const std::string confirm=discard?"是，永久丢弃这只猫":give?"是，投送这只猫":"确认入箱 "+std::to_string(preferences.pureParty)+" 只";
         ImGui::BeginDisabled(!ready);
         if(button(confirm.c_str(),190)&&ready&&clickRun.waiting){
-            Log(std::string(discard?"MK_PLAYER approveDiscard day=":give?"MK_PLAYER approveGive day=":"MK_PLAYER approve day=")+std::to_string(s.game_day)+" count="+std::to_string(today.team.size())+" borrowed="+std::to_string(today.borrowed.size()));
+            Log(std::string(discard?"MK_PLAYER approveDiscard day=":give?"MK_PLAYER approveGive day=":"MK_PLAYER approve day=")+std::to_string(s.game_day)+
+                (give?" id="+std::to_string(clickRun.inspectId):
+                 " count="+std::to_string(today.team.size())+" borrowed="+std::to_string(today.borrowed.size())));
             clickRun.waiting=false;clickRun.approved=true;
 #ifdef MK_PX_LIVE
             clickRun.flow.progress(GetTickCount64());
@@ -163,7 +166,7 @@ void playerHud(){
     start("##playerParty",14.70f,6.63f);
     ImGui::BeginDisabled(busy);
     int& party=preferences.pureParty;
-    ImGui::BeginDisabled(mkDate.paused()||!mkPrefsValid);
+    ImGui::BeginDisabled(mkDate.paused()||!mkPrefsValid||party<=1);
     if(button("-##party",32)&&party>1){--party;MKSave();controller.updated=0;}
     ImGui::SameLine();
     ImGui::EndDisabled();
@@ -171,7 +174,7 @@ void playerHud(){
     if(button(label.c_str(),120))playerStart(PlayerClick::Box);
     hint("按入箱前数量判断下限。低于下限或可能影响繁育时先确认。只入箱，不出发。");
     ImGui::SameLine();
-    ImGui::BeginDisabled(mkDate.paused()||!mkPrefsValid);
+    ImGui::BeginDisabled(mkDate.paused()||!mkPrefsValid||party>=4);
     if(button("+##party",32)&&party<4){++party;MKSave();controller.updated=0;}
     ImGui::EndDisabled();ImGui::EndDisabled();finish(1);
     }

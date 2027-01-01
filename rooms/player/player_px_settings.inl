@@ -39,9 +39,7 @@ void mkPxSettings(){
             if(r.twins)ImGui::TextWrapped("切回仅全 7 会清除双头观察记录。");
 #endif
         }
-        ImGui::TextWrapped("阶段    %s    当前合格低亲缘配对    %s",
-            r.pair>=0?"已进入稳定期":r.first>=0?"寻找合格配对":"开荒",
-            study.facts.current.established?"有":"无");
+        ImGui::TextWrapped("当前合格全 7 低亲缘配对    %s",study.facts.current.established?"有":"无");
         if(status==Observation::Ready){
             if(r.first>=0)ImGui::Text("首次观察到合格全 7    第 %d 天",r.first);
             if(r.pair>=0)ImGui::Text("首次观察到合格配对    第 %d 天",r.pair);

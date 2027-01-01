@@ -48,7 +48,7 @@ std::string slotName,watchError,mkPendingGuests;
 bool mkPrefsValid=true,mkReview=false,mkStop=false;
 int mkPage=0;
 struct {bool preparing=false;} mkOriginCard;
-struct {bool failed=false;int latest=0;std::string slot;bool paused(){return false;}} mkDate;
+struct {bool failed=false,rewound=false;int latest=0;std::string slot;bool paused(){return rewound;}} mkDate;
 struct {std::set<std::string> goals;} watch;
 void Log(const std::string&){}
 bool mkLiveOnly(){return slotName.empty();}
@@ -262,6 +262,27 @@ void receiptChecks(){
     reset(4,2);
     auto& task=world.tasks[2];
     task={"tink_max_repeating_quick",1,10,true,true,true,false};
+    // Real files in the fixture's private working directory. A refused first
+    // submission leaves no file. Later refusals must preserve all earlier receipts.
+    const auto dir=std::filesystem::current_path()/"rejected-receipts";
+    CHECK(std::filesystem::create_directory(dir));
+    Receipt r;
+    r.capture(g_snapshot,world,{100,2},999);
+    CHECK(ledger::write(dir,r,false));
+    auto other=r;other.seed++;
+    CHECK(!ledger::withdrawRejected(dir,other));
+    CHECK(ledger::read(dir,r.slot,r.day).state==ledger::Status::Pending);
+    CHECK(ledger::withdrawRejected(dir,r));
+    CHECK(ledger::read(dir,r.slot,r.day).state==ledger::Status::Empty);
+    CHECK(ledger::write(dir,r,false)&&ledger::write(dir,r,true));
+    CHECK(!ledger::withdrawRejected(dir,r));
+    r.capture(g_snapshot,world,{101,8},888);
+    CHECK(ledger::write(dir,r,false));
+    r.sent=true;CHECK(!ledger::withdrawRejected(dir,r));r.sent=false;
+    CHECK(ledger::withdrawRejected(dir,r));
+    auto prior=ledger::readDay(dir,r.slot,r.day);
+    CHECK(prior.entries.size()==1&&prior.last().state==ledger::Status::Verified&&prior.has(100));
+    CHECK(ledger::write(dir,r,false)&&ledger::write(dir,r,true));
     auto first=ledger::row({100,2},task,false,999);
     auto complete=first+ledger::row({100,2},task,true,999);
     auto two=ledger::parseDay(complete+"pending 101 8 discard 0 888\nverified 101 8 discard 0 888\n");
@@ -287,7 +308,15 @@ void playerChecks(){
     CHECK(saved==2&&!preferences.admitted(mk.day,3));
     preferences.rememberArrival(mk.day+1,4);
     CHECK(!preferences.admitted(mk.day+1,1)&&!preferences.admitted(mk.day+1,2));
-    executing=MKBatch::None;
+    reset(4,2);executing=MKBatch::None;saved=0;
+    mk.history={{1,"",g_snapshot.cats[0].location_key,0,0}};
+    arrivalReadback();mk.stop("manual interruption");
+    CHECK(saved==1&&preferences.admitted(mk.day,1));
+    mk.history.push_back({2,"previous","target",0,0});arrivalReadback();
+    CHECK(saved==1&&!preferences.admitted(mk.day,2));
+    mkDate.rewound=true;
+    mk.history.push_back({2,"","target",0,0});arrivalReadback();
+    CHECK(saved==1&&!preferences.admitted(mk.day,2));
     for(int change=0;change<4;change++){
         reset(4,2);auto key=slotName;
         slotName=mkDate.slot=controller.slot=world.slot="";

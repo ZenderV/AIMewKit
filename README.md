@@ -2,11 +2,11 @@
 
 《喵喵的结合》（Mewgenics）的非官方家园 Mod。先锁定想留下的猫，再让助手安排繁育房、摆放家具、挑选出征队伍。是否送走活猫，默认由你逐只确认。
 
-**v0.2.0 发布候选**　·　Windows 64 位　·　Steam 构建 **27561992**
+**v0.2.0**　·　Windows 64 位　·　Steam 构建 **27561992**
 
 [已发布的玩家版](https://github.com/ZenderV/AIMewKit/releases/latest) · [更新说明](docs/CHANGELOG.md) · [玩家手册](docs/PLAYER.md) · [从源码构建](docs/BUILD.md)
 
-本分支用于准备 v0.2.0。下载时以 Release 页的版本和同包说明为准。下文介绍 v0.2.0。
+[下载 v0.2.0 玩家包](https://github.com/ZenderV/AIMewKit/releases/download/v0.2.0/AIMewKit-v0.2.0.zip)。升级前请备份存档和设置，并完全退出游戏。
 
 ## 这一版可以怎样养猫
 

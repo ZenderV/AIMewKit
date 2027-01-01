@@ -26,7 +26,7 @@ void mkTargetPicker() {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("符合遗传条件要求完整命中、健康全 7 和近交不超过 10%%，不代表已有配偶。");
     if (alive < int(goals.size())) ImGui::TextWrapped("缺失部位可改选，暂时没有替代时可选“不指定”，其余目标保留。");
     ImGui::Checkbox("持续探索新变异（满十后继续）", &explore);
-    ImGui::TextWrapped("%s", !h.active ? "首次合格配对、至少四房、合计容量 36 后接管。此前先保护选定来源。"
+    ImGui::TextWrapped("%s", !h.active ? "首次出现合格配对、至少四间房且总容量达到 36 后，开始组合繁育。此前保护选定来源，满配提示只看合格全 7。"
                              : explore ? "一键布置时按期检查进化家具。单侧可供种，成品要求两侧都符合。"
                                        : "保留当前目标。下次自动摆家具时收回可安全取回的探索家具。");
     for (int n = 0; n < 10; ++n) {

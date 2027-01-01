@@ -534,7 +534,7 @@ bool mkGiveConsent(MKId id,MKId seed,int npc){
     clickRun.prompt=(discard?"没有 NPC 接收。是否永久丢弃活猫 "+mkName(id)+"？\n丢弃后在家 ":
         "是否将 "+mkName(id)+" 永久送给 "+mewkit::npcName(npc)+"？\n送出后在家 ")+
         std::to_string(today.housed-1)+" 只，最低留猫 "+std::to_string(preferences.minRoster)+" 只。此操作无法撤销。";
-    if(!today.safe)clickRun.prompt+="\n当前房间超员，投送后将重新检查分房。";
+    if(!today.safe)clickRun.prompt+="\n当前分房方案尚未通过检查，送出后将重新核对。";
     Log("MK_PLAYER askGive id="+std::to_string(id)+" npc="+std::to_string(npc));
     return false;
 }
@@ -633,9 +633,11 @@ bool mkSurplus(ULONGLONG now){
         controller.pause("接收条件已变化，已保留这只猫");return true;
     }
     d.receipt.capture(s,world,selected,seed);
-    if(!mkReceiptFile(d.receipt,false)){controller.pause("自动淘汰回执创建失败，停止投送");return true;}
+    if(!mkReceiptFile(d.receipt,false)){controller.pause("未能创建投送记录，本次未送出。请检查今日回执和插件目录写入权限。");return true;}
     if(!roomcats::QueueCatAction(s,id,roomcats::CatActionKind::Donate,selected.npc,"surplus:"+std::to_string(seed))){
-        controller.pause("接收条件变化，等待核对投送记录");return true;
+        controller.pause(mewkit::ledger::withdrawRejected(mkLedgerDir(),d.receipt)?
+            "本次投送未提交，猫仍在家。请稍后重试。":"投送未提交，记录未能撤回。请核对今日投送记录。");
+        return true;
     }
 #ifdef MK_PLAYER
     clickRun.placed=false;

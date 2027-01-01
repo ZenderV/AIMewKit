@@ -83,12 +83,13 @@ std::string status(const Click& r,bool pending,bool inspecting,bool confirmGive)
         if(f.outing)return "等待确认，尚未入箱";
         return r.discard?"等待确认，尚未丢弃活猫":"等待确认，尚未投送";
     }
-    if(pending)return "正在核对投送 · 已投送 "+std::to_string(r.given)+" 只，请完成游戏对话";
+    if(pending)return "正在核对投送 · 已投送 "+std::to_string(r.given)+" 只。如有游戏对话，请先完成。";
     if(f.missingSince||r.liveWait)return "正在核对猫咪和房间资料";
     if(f.stage==Stage::Furniture&&r.pf.ready){
         const auto& plan=r.pf.plan;
         if(plan.mode=="repair")return "警告 · 家具妨碍繁育，正在收起"+f.blockers;
-        return steps(plan.mode=="new"?"摆放新增家具":plan.whole?"全屋重排家具":"调整家具",
+        return steps(plan.mode=="storage"?"摆放储藏柜":plan.mode=="withdraw"?"收回探索家具":
+                     plan.mode=="new"?"摆放新增家具":plan.whole?"全屋重排家具":"调整家具",
                      r.pf.cursor,plan.steps.size(),"步");
     }
     if(f.stage==Stage::Surplus){
@@ -125,7 +126,7 @@ std::string summary(const Click& r,const std::string& msg){
     if(f.complete&&f.outing&&!f.quality.empty())text+="\n"+f.quality;
     if(r.unplaced>0&&!f.outing)text+="\n房外仍有 "+std::to_string(r.unplaced)+" 只，请手动核对";
     if(!f.blockers.empty())text+=std::string("\n提醒 · ")+(f.repaired?"已收起影响繁育的":"请核对影响繁育的")+f.blockers;
-    if(!f.notice.empty())text+="\n跳过家具调整 · "+f.notice;
+    if(!f.notice.empty())text+="\n家具提醒 · "+f.notice;
     return text;
 }
 } // namespace mewkit::workflow

@@ -55,11 +55,11 @@
             run.flow.planned();
             if(work.plan.mode=="skip"){
                 for(auto& item:next.items)if(!item.room.empty()&&(item.flags&2))
-                    return skipRest("房间内有稀有家具，保留原布局");
-                return skipRest("家具布局无法核实");
+                    return skipRest("房内有特殊家具，未能核实摆放，保留现有布局");
+                return skipRest("无法核实剩余家具的摆放，保留现有布局");
             }
             if(!pf::safeAfter(actual,work.plan.finalRows,s,world,run.live))
-                return skipRest("新布局无法满足已锁定的分房方案");
+                return skipRest("新布局会影响分房，保留现有布局");
             work.ready=true;run.flow.progress(now);
             Log("MK_PF mode="+work.plan.mode+" before="+std::to_string(work.plan.before)+
                 " upper="+std::to_string(work.plan.upper)+" after="+std::to_string(work.plan.after)+

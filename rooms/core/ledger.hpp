@@ -189,8 +189,8 @@ inline std::string continuity(const fs::path& dir,const RoomSnapshot& s,const Wo
     }
     return {};
 }
-inline bool write(const fs::path& dir,const Receipt& r,bool finish){
-    if(r.day<0)return false;
+inline fs::path destination(const fs::path& dir,const Receipt& r){
+    if(dir.empty()||r.day<0)return {};
     auto dest=file(dir,r.slot,r.day);
     bool individual=false;
 #ifdef MK_PLAYER
@@ -200,7 +200,35 @@ inline bool write(const fs::path& dir,const Receipt& r,bool finish){
         dest=dir/("give-house-"+std::to_string(r.offer.cat)+"-"+std::to_string(r.seed)+"-"+std::to_string(r.day)+".log");
     }
 #endif
-    if(!individual&&!validProfile(r.slot))return false;
+    return individual||validProfile(r.slot)?dest:fs::path{};
+}
+// Only for a synchronous queue rejection. Never undo a submitted or uncertain action.
+inline bool withdrawRejected(const fs::path& dir,const Receipt& r){
+    auto dest=destination(dir,r);
+    if(dest.empty()||r.sent)return false;
+    HANDLE h=CreateFileW(dest.c_str(),GENERIC_READ|GENERIC_WRITE|DELETE,0,nullptr,
+                         OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if(h==INVALID_HANDLE_VALUE)return false;
+    auto bytes=content(h);
+    auto pending=row(r.offer,r.task,false,r.seed);
+    bool ok=false;
+    if(parseDay(bytes).last().state==Status::Pending&&bytes.size()>=pending.size()&&
+       bytes.compare(bytes.size()-pending.size(),pending.size(),pending)==0){
+        LARGE_INTEGER keep{};
+        keep.QuadPart=static_cast<LONGLONG>(bytes.size()-pending.size());
+        if(keep.QuadPart){
+            ok=SetFilePointerEx(h,keep,nullptr,FILE_BEGIN)&&SetEndOfFile(h)&&FlushFileBuffers(h);
+        }else{
+            FILE_DISPOSITION_INFO remove{TRUE};
+            ok=SetFileInformationByHandle(h,FileDispositionInfo,&remove,sizeof(remove));
+        }
+    }
+    return CloseHandle(h)&&ok;
+}
+inline bool write(const fs::path& dir,const Receipt& r,bool finish){
+    auto dest=destination(dir,r);
+    if(dest.empty())return false;
+    bool individual=r.slot.empty();
     auto start=row(r.offer,r.task,false,r.seed);
     if(parse(start).state!=Status::Pending)return false;
     auto previous=individual?(finish?Status::Pending:Status::Empty):read(dir,r.slot,r.day).state;

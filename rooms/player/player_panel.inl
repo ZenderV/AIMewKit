@@ -27,7 +27,7 @@ bool playerDead(MKId id){
 const roomcats::Cat* playerMovable(MKId id){
     if(playerDead(id))return nullptr;
     if(auto c=mewkit::actor(g_snapshot,id))return c;
-    return mewkit::visitor(g_snapshot,id);
+    return mkDate.paused()?nullptr:mewkit::visitor(g_snapshot,id);
 }
 void playerMove(const roomcats::CatLocation& dst){
     auto& p=playerPanel;
@@ -66,13 +66,6 @@ void playerTransferDone(){
     auto& p=playerPanel;
     if(!p.manual||mk.running)return;
     p.manual=false;
-    bool admitted=false;
-    for(auto& step:mk.history)if(step.source.empty()){
-        preferences.rememberArrival(mk.day,step.id);
-        controller.admitDay=mk.day;
-        admitted=true;
-    }
-    if(admitted&&mkPrefsValid&&!mkDate.paused()&&profileDb==mk.database)MKSave();
     p.notice=mk.history.size()==mk.total?"已将 "+std::to_string(mk.total)+" 只猫移到"+p.destination:
         "已移动 "+std::to_string(mk.history.size())+" 只。"+mk.message;
     Log("MK_PLAYER manual "+p.notice);
@@ -126,11 +119,10 @@ void playerSettings(float em){
     ImGui::TextColored({.16f,.32f,.29f,1},"一键布置");
     toggle("自动摆家具",preferences.furnish,"按房间用途摆放、移动或收起已有家具。");
     toggle("投送前逐只确认",preferences.confirmGive,preferences.confirmGive?
-        "超过留猫下限才会投送。每只活猫都要你同意。":"已关闭确认。布置时会直接送走富余活猫，包括幼猫。");
-    ImGui::TextWrapped("没有 NPC 接收时，丢弃活猫始终需要你单独确认。");
-    if(!preferences.confirmGive)ImGui::TextColored({.61f,.17f,.09f,1},"投送永久生效，想留下的猫请先锁定。");
+        "超过留猫下限才会投送。每只活猫都要你同意。":"直接送给 NPC，无法撤销。丢弃活猫仍需确认。");
+    if(preferences.confirmGive)ImGui::TextWrapped("送出后无法撤销。没有 NPC 接收时，丢弃活猫也要单独确认。");
     ImGui::EndDisabled();
-    ImGui::Spacing();ImGui::TextWrapped("一键布置先清便、处理遗体，再接新猫、摆家具和分房。处理遗体不会弹出投送确认。");
+    ImGui::Spacing();ImGui::TextWrapped("一键布置先清便、处理遗体，再接新猫、摆家具、处理富余猫，最后调房。遗体不逐只询问。");
     ImGui::TextWrapped("锁定只保护活猫，不投送、不丢弃、不自动出征。照常分房和繁育，可手动入箱。");
 #ifndef MK_PANEL_TEST
     if(auto plugin=GetModuleHandleW(L"MewKitPantry.dll")){
@@ -138,7 +130,11 @@ void playerSettings(float em){
         if(auto control=reinterpret_cast<Control>(GetProcAddress(plugin,"MKPantryControl"))){
             int state=control(-1);bool enabled=state==1;
             ImGui::Spacing();ImGui::Separator();ImGui::Spacing();
-            if(state>=0&&ImGui::Checkbox("自动补粮 (F8)",&enabled))control(enabled?1:0);
+            if(state<0)ImGui::TextWrapped("自动补粮暂不可用，请检查插件是否与游戏版本匹配。");
+            else{
+                if(ImGui::Checkbox("自动补粮 (F8)",&enabled))control(enabled?1:0);
+                ImGui::TextWrapped("在家园补到当前口粮上限。仅本次游戏生效，重启后默认关闭。");
+            }
         }
     }
 #endif
@@ -196,7 +192,8 @@ void playerRooms(float em,bool busy){
             }
             ++shown;
             ImGui::PushID(number.c_str());
-            bool locked=preferences.locked.count(id),chosen=p.picks.count(id);
+            const bool dead=playerDead(id);
+            bool locked=!dead&&preferences.locked.count(id),chosen=p.picks.count(id);
             auto pos=ImGui::GetCursorScreenPos();
             bool movable=playerMovable(id)&&!busy;
             if(ImGui::InvisibleButton("select",{w,rowHeight})&&movable){
@@ -234,18 +231,21 @@ void playerRooms(float em,bool busy){
                     for(auto& t:d.bad)ImGui::Text("- %s",t.name.c_str());
                     for(auto& t:d.diseases)ImGui::Text("疾病   %s",t.name.c_str());
                 }
-                if(!movable&&!busy)ImGui::TextUnformatted("当前无法移动这只猫");
+                if(!movable&&!busy)ImGui::TextUnformatted(mkDate.paused()&&c.location_key.empty()?
+                    "请先采用当前日期，再接纳新猫。":"当前无法移动这只猫");
                 ImGui::EndTooltip();
             }
             ImGui::SameLine();
-            ImGui::BeginDisabled(busy||!mkPrefsValid||mkDate.paused());
-            if(catButton(locked?"已锁":"锁定",lockWidth,locked,rowHeight)){
+            ImGui::BeginDisabled(dead||busy||!mkPrefsValid||mkDate.paused());
+            if(catButton(dead?"遗体":locked?"已锁":"锁定",lockWidth,locked,rowHeight)){
                 playerHouse.setLock(id,!locked);
                 MKSave();controller.updated=0;
             }
             playerHit("lock"+number);
             ImGui::EndDisabled();
-            if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",locked?"点击解锁，退休猫解锁后也会记住":"活着时禁止投送、丢弃和自动出征。死亡后照常处理遗体");
+            if(dead&&ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("生前锁定不影响遗体处理。");
+            else if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",locked?"点击解锁，退休猫解锁后也会记住":"活着时禁止投送、丢弃和自动出征。死亡后照常处理遗体");
             ImGui::PopID();
         }
     }
@@ -259,11 +259,13 @@ void playerRooms(float em,bool busy){
         auto dst=mewkit::findPlace(s,key);if(!dst)continue;
         ImGui::PushID(key.c_str());
         auto title=MKLabel(key)+"    "+std::to_string(groups[key].size())+" 只";
+        ImGui::BeginDisabled(busy);
         if(catButton(title.c_str(),-1,!busy&&!p.picks.empty(),2.05f*em)&&!busy){
             if(p.picks.empty())p.notice="请先点左侧的猫咪";
             else playerMove(*dst);
         }
         playerHit(key);
+        ImGui::EndDisabled();
         ImGui::PopID();
     }
     if(!p.picks.empty()&&catButton("取消选择",-1)){p.picks.clear();p.notice.clear();}
@@ -273,7 +275,9 @@ void playerRooms(float em,bool busy){
     }
     if(mk.running){
         ImGui::Text("移动中  %zu / %zu",mk.history.size(),mk.total);
-        if(catButton("停止移动",-1))mkStop=true;
+        ImGui::BeginDisabled(mkStop);
+        if(catButton(mkStop?"正在停止":"停止移动",-1))mkStop=true;
+        ImGui::EndDisabled();
     }
     ImGui::EndChild();
 }
@@ -314,15 +318,21 @@ void DrawMK(){
     ImGui::SameLine(end-7*em);ImGui::BeginDisabled(busy||mkDate.paused());
     if(catButton("一键布置",7*em,true)){p.leave();playerPanelArrange();}
     playerHit("arrange");ImGui::EndDisabled();
+    if(!preferences.confirmGive&&mkPrefsValid&&!mkDate.paused())
+        ImGui::TextColored({.61f,.17f,.09f,1},"一键布置会直接送走富余活猫，包括幼猫。请先锁定想留下的猫。");
     if(mkDate.paused()){
-        ImGui::TextWrapped("%s。当前第 %d 天，上次记录第 %d 天。",watchError.c_str(),s.game_day,mkDate.latest);
+        ImGui::TextWrapped("当前第 %d 天，上次记录第 %d 天。请先采用当前日期，再接纳新猫或使用自动操作。",s.game_day,mkDate.latest);
+        if(!watchError.empty())ImGui::TextWrapped("%s",watchError.c_str());
         ImGui::BeginDisabled(!mkPrefsValid||busy);
         if(MKButton("采用当前日期"))ImGui::OpenPopup("确认回档");
         if(mkConfirmModal("确认回档")){
             ImGui::TextWrapped("保留锁猫名单并停止旧进度的自动操作。采用后请到设置查看繁育记录，若仍超前，可按当前进度重建。");
             if(MKButton("取消"))ImGui::CloseCurrentPopup();
             ImGui::SameLine();
-            if(MKButton("确认采用并关闭托管")){mkAdoptDate(s);ImGui::CloseCurrentPopup();}
+            if(MKButton("确认采用")){
+                if(!mkAdoptDate(s)&&watchError.empty())watchError="未能采用当前日期，请清空选择并等待家园加载后重试。";
+                ImGui::CloseCurrentPopup();
+            }
             ImGui::EndPopup();
         }
         ImGui::EndDisabled();

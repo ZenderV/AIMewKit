@@ -175,6 +175,14 @@ class HouseholdTests(unittest.TestCase):
         b = apply(a,[{**cmd,"op":"store"}])["state"]
         self.assertNotIn("anchors", b["rooms"][MAIN])
 
+    def test_placed_storage(self):
+        for count in (0, 1, 10, 11):
+            s = blank()
+            s["food"] = 600
+            s["inventory"]["special_foodbox"] = 2
+            s["rooms"][MAIN]["items"] = ["special_foodbox"] * count
+            self.assertEqual(step(s)["state"]["food"], 100 + count * 40)
+
     def test_food_special(self):
         s = blank()
         add_cat(s, diseases=["VEGAN"])

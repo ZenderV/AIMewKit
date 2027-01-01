@@ -16,14 +16,20 @@
                 work.review=work.lab.due(history);
             }
             const bool changed=history.active&&work.lab.generation!=history.targets.generation;
-            if(!work.review&&!changed&&!work.expected.due(old)){
+            auto boxes=std::count_if(next.items.begin(),next.items.end(),pf::storedBox);
+            if(!boxes&&!work.review&&!changed&&!work.expected.due(old)){
                 run.furnished=true;
                 return false;
             }
             work.added=work.expected.added(old);
             auto demand=pf::demand(s,profiles,world,today,mkStudy,next,work.added);
             work.input=demand.input;
-            if(work.review){
+            if(boxes){
+                work.plan=pf::placeStorage(demand,next,s,world,run.live);
+                work.ready=!work.plan.steps.empty();
+                if(!work.ready)run.flow.skip("储藏柜缺少安全摆位，仍有"+std::to_string(boxes)+"件在抽屉");
+            }
+            if(!work.ready&&work.review){
                 if(!history.explore)work.plan=pf::withdraw(demand,next,work.lab.owned.rows);
                 else if(work.placements<12)work.plan=pf::placeOne(demand,next,world);
                 if(!work.plan.steps.empty()){
@@ -98,7 +104,7 @@
             }
             if(!pf::same(actual,work.plan.finalRows)||!run.live.project(s,world,today))
                 return stop("最终布局或房效未通过复核，已停止布置");
-            if(work.labPlan){
+            if(work.labPlan||work.plan.mode=="storage"){
                 if(work.plan.mode=="explore")++work.placements;
                 work.cursor=0;work.ready=work.labPlan=false;work.plan={};
                 controller.updated=controller.stableSince=0;g_last_poll=0;

@@ -113,6 +113,33 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
     auto tick=[&](f::Job next)->bool{
 #include "player_pf_apply.inl"
     };
+    if(std::any_of(scan.items.begin(),scan.items.end(),pf::storedBox)){
+        // An old cabinet in an otherwise unchanged ledger must still trigger.
+        pf::Ledger old{slotName,pf::stageFor(s,world,mkStudy),s.game_day,int(world.rooms.size()),pf::index(scan)};
+        CHECK(same_day::write(path,old.encode()));
+        int placed=0;
+        for(int pass=0;pass<2;++pass){
+            run={};run.live.pinned=true;run.live.fixed=today;run.flow.begin(false,now);
+            for(int t=0;t<40&&!run.furnished;++t){
+                while(pf::worker.busy())Sleep(1);
+                CHECK(run.live.project(s,world,today));
+                tick(scan);
+                CHECK(!stopped);
+                if(!run.checkFurniture)continue;
+                auto& req=f::job;
+                auto& box=scan.items.at(req.index);
+                CHECK(pass==0&&pf::storedBox(box)&&!req.room.empty()&&req.grid);
+                box.room=req.room;box.grid=req.grid;box.actor=box.record+1;box.x=req.x;box.y=req.y;
+                ++placed;
+                std::reverse(scan.items.begin(),scan.items.end());
+                f::phase=f::Applied;now+=500;
+            }
+            CHECK(run.furnished);
+        }
+        CHECK(placed==10&&std::none_of(scan.items.begin(),scan.items.end(),pf::storedBox));
+        CHECK(pf::same(pf::previous(path,old).rows,pf::index(scan),false));
+        return world;
+    }
     if(mkStudy.record.history.active){
         auto& h=mkStudy.record.history;
         const bool compensate=std::any_of(scan.items.begin(),scan.items.end(),[](auto& i){return i.key=="special_healthidol";});
@@ -248,6 +275,7 @@ void integratedHouse(){
 }
 
 #include "test_pf_exploration.inl"
+#include "test_pf_storage.inl"
 void fixture(){
     RoomSnapshot s;Profiles genes;World w;Today a;
     s.scene=1;s.cat_database=2;s.valid=s.in_house=true;s.game_day=10;
@@ -278,6 +306,7 @@ void fixture(){
     const auto name="set_spider_candelabra";
     for(Id i=1;i<=3;i++)job.items.push_back(item(i,name));
     exploration(s,genes,w,a);
+    storageCases(s,genes,w,a);
     auto packet=pf::packet(s,genes,w,a,job,"single",{1,2,3});
     auto mixed=w;
     mixed.aura.at(1).observe("Health",3);

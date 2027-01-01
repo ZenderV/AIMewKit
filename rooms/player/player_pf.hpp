@@ -1,5 +1,6 @@
 #pragma once
 #include "player_pf_repair.hpp"
+#include "player_pf_storage.hpp"
 #include <future>
 
 extern "C" const char* aimewkit_puref(const char*) noexcept;

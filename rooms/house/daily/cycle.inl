@@ -197,7 +197,18 @@ void mkCycle(bool open){
     );
     if(!idle)return;
 #ifdef MK_PX_LIVE
-    if(mkLivePaused(now))return;
+    bool repair=false;
+#ifdef MK_PF_LIVE
+    // A missing plan may authorize furniture preflight only. Keep every
+    // scene, input, resource and stability gate below before submitting it.
+    if(clickRun.mode==PlayerClick::Arrange&&mkUsesLivePlan()&&preferences.furnish&&
+       !clickRun.live.pinned&&!clickRun.furnished&&!clickRun.flow.repaired&&
+       !clickRun.waiting&&!clickRun.approved&&!clickRun.placed){
+        repair=clickRun.liveStatus==MKLiveStatus::NoPlan||
+            (clickRun.pf.repairing()&&clickRun.liveStatus==MKLiveStatus::Ready);
+    }
+#endif
+    if(!repair&&mkLivePaused(now))return;
 #endif
     if(mewkit::pipeOccupant(s)){ctl.stableSince=0;return;}
 #ifndef MK_PANEL_TEST
@@ -209,7 +220,12 @@ void mkCycle(bool open){
         unsigned char v=1;if(!mkRead(s.scene+off,v)||v){ctl.stableSince=0;return;}
     }
 #endif
-    if(!watchError.empty()||!today.complete||!world.effects||
+#ifdef MK_PX_LIVE
+    const bool checked=today.complete||repair;
+#else
+    const bool checked=today.complete;
+#endif
+    if(!watchError.empty()||!checked||!world.effects||
 #ifdef MK_PLAYER
        (slotName.empty()&&!mkLiveOnly())||
 #else
@@ -242,6 +258,10 @@ void mkCycle(bool open){
     if(mewkit::overnight::run.awaitingReview(s.game_day))return;
     if(mewkit::overnight::run.mutationProbe)return;
 #ifdef MK_PX_LIVE
+    if(repair){
+        if(!mkArrangeFurniture(now))mkLivePaused(now);
+        return;
+    }
     if(mkUsesLivePlan()&&!clickRun.live.pinned)clickRun.live.pin();
 #elif defined(MK_PX_PREVIEW)
     // Only compare a stable player snapshot. No proposal, command or UI state is replaced.
@@ -267,7 +287,7 @@ void mkCycle(bool open){
         clickRun.flow.stage=MKStage::Remains;
 #endif
         if(mkClearRemains(now))return;
-        done("遗体已锁定或无法核实，请手动检查后再布置");return;
+        done("遗体暂时无法处理，请检查后重新布置");return;
     }
     MKBatch work=MKBatch::None;
     if(clickRun.mode==PlayerClick::Box){
@@ -331,11 +351,16 @@ void mkCycle(bool open){
             mkLastRooms.boxKey=mewkit::px::dispatchKey(s,profiles,world);
         }
         clickRun.flow.stage=MKStage::Surplus;
+        // Every departure invalidates the plan. Move residents only after
+        // the final offer, still checking each individual receipt.
+        if(!clickRun.placed&&!clickRun.skipSurplus&&today.pure&&mkSurplus(now))return;
 #else
         if(mkArrangeFurniture(now))return;
 #endif
         if(!clickRun.placed&&today.pure&&today.safe&&today.shifts)work=MKBatch::Rooms;
+#ifndef MK_PX_LIVE
         else if(today.pure&&mkSurplus(now))return;
+#endif
         else if(!today.pure||!today.safe||world.food<today.housed){
             done(mewkit::playerObstacle(today,world)+" "+mewkit::playerStage(today,preferences));return;
         }

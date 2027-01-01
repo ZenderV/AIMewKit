@@ -23,7 +23,7 @@ void MKToday(){
     ImGui::SameLine();
     if(ImGui::Checkbox("自动摆家具",&preferences.furnish)){MKSave();ctl.updated=0;}
     ImGui::TextWrapped("清便和处理遗体后，先接新猫入屋。开启自动摆家具后，再按房间用途取用、移动或收起家具。");
-    ImGui::TextWrapped("一键布置先清便，未锁定的遗体自动交给风琴师，未解锁时丢弃。下方确认只针对活猫。");
+    ImGui::TextWrapped("一键布置先清便，遗体自动交给风琴师（包括生前上锁的猫），未解锁时丢弃。下方确认只针对活猫。");
     if(ImGui::Checkbox("投送前逐只确认",&preferences.confirmGive)){MKSave();ctl.updated=0;}
     if(!preferences.confirmGive)ImGui::TextWrapped("已关闭确认。一键布置将直接永久投送富余猫，含幼猫。");
     else ImGui::TextWrapped("送猫前自动打开猫咪面板，逐只询问。出征按入箱前数量判断，低于下限时需确认。");

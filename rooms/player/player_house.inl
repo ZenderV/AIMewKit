@@ -7,7 +7,7 @@ struct PlayerHouse {
     std::filesystem::path path;
     bool loaded=false,failed=false,matched=false,pending=false;
     int minimum=12,party=3,extra=3;
-    bool borrow=true,furnish=true;
+    bool borrow=true,furnish=true,autoLockRetired=true;
     static Tag tag(MKId id){
         auto it=profiles.find(id);
         auto seed=it==profiles.end()?0:it->second.seed;
@@ -24,11 +24,13 @@ struct PlayerHouse {
         std::string magic;
         size_t count=0;
         failed=true;
-        if(!(in>>magic>>pending>>minimum>>party>>extra>>borrow>>furnish>>count)||
-           (magic!="HOUSE1"&&magic!="HOUSE2")||minimum<0||minimum>64||party<1||party>4||extra<0||extra>4||count>65536)return;
+        if(!(in>>magic>>pending>>minimum>>party>>extra>>borrow>>furnish)||
+           (magic!="HOUSE1"&&magic!="HOUSE2"&&magic!="HOUSE3")||
+           (magic=="HOUSE3"&&!(in>>autoLockRetired))||!(in>>count)||
+           minimum<0||minimum>64||party<1||party>4||extra<0||extra>4||count>65536)return;
         for(size_t k=0;k<count;++k){
             Tag t;Mark m;
-            if(!(in>>t.first>>t.second>>m.locked>>m.arrived>>m.current)||(magic=="HOUSE2"&&(!(in>>m.retiredUnlocked)||(m.retiredUnlocked&&m.locked)))||!t.first||!t.second||
+            if(!(in>>t.first>>t.second>>m.locked>>m.arrived>>m.current)||(magic!="HOUSE1"&&(!(in>>m.retiredUnlocked)||(m.retiredUnlocked&&m.locked)))||!t.first||!t.second||
                t.second==UINT64_MAX||m.arrived< -1||!cats.emplace(t,m).second)return;
         }
         if(!(in>>magic)||magic!="END")return;
@@ -46,6 +48,7 @@ struct PlayerHouse {
         }
     }
     bool protectRetired(const roomcats::RoomSnapshot& s){
+        if(!preferences.autoLockRetired)return false;
         bool changed=false;
         for(auto& c:s.cats){
             if(!c.active||c.record_only||!c.component||!c.id||preferences.locked.count(c.id)||
@@ -69,6 +72,7 @@ struct PlayerHouse {
             if(!matched&&mkLiveOnly()&&it->second.current){
                 preferences.minRoster=minimum;preferences.pureParty=party;preferences.pureExtra=extra;
                 preferences.allowBorrow=borrow;preferences.furnish=furnish;
+                preferences.autoLockRetired=autoLockRetired;
                 matched=true;
             }
             if(it->second.retiredUnlocked&&profiles.at(c.id).retired){
@@ -105,9 +109,10 @@ struct PlayerHouse {
         pending=mkLiveOnly();matched=true;
         minimum=preferences.minRoster;party=preferences.pureParty;extra=preferences.pureExtra;
         borrow=preferences.allowBorrow;furnish=preferences.furnish;
+        autoLockRetired=preferences.autoLockRetired;
         auto temp=path;temp+=".tmp";
         std::ofstream out(temp,std::ios::trunc);
-        out<<"HOUSE2 "<<pending<<" "<<minimum<<" "<<party<<" "<<extra<<" "<<borrow<<" "<<furnish<<" "<<cats.size()<<"\n";
+        out<<"HOUSE3 "<<pending<<" "<<minimum<<" "<<party<<" "<<extra<<" "<<borrow<<" "<<furnish<<" "<<autoLockRetired<<" "<<cats.size()<<"\n";
         for(auto& [t,m]:cats)out<<t.first<<" "<<t.second<<" "<<m.locked<<" "<<m.arrived<<" "<<m.current<<" "<<m.retiredUnlocked<<"\n";
         out<<"END\n";out.close();
         failed=!out||!mewkit::storage::replaceClosed(temp,path);

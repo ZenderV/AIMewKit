@@ -14,7 +14,8 @@ struct Run {
     bool outing=false,complete=false;
     std::size_t done=0,total=0,admitted=0,shifted=0,boxed=0;
     int waste=0;
-    std::string notice,quality,goal;
+    std::string notice,quality,goal,blockers;
+    bool repaired=false;
 
     void progress(Tick now){deadline=now+120000;}
     void begin(bool team,Tick now){

@@ -1,5 +1,5 @@
 #pragma once
-#include "player_pf_exploration.hpp"
+#include "player_pf_repair.hpp"
 #include <future>
 
 extern "C" const char* aimewkit_puref(const char*) noexcept;
@@ -37,6 +37,7 @@ struct Run {
     Exploration lab;
     int placements=0;
     bool review=false,labPlan=false;
+    bool repairing()const{return plan.mode=="repair";}
     bool started()const{return ticket!=0||ready;}
     bool complete()const{return ready&&cursor==plan.steps.size();}
     void accepted(){

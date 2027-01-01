@@ -32,6 +32,7 @@ bool mkArrangeFurniture(ULONGLONG now){
     if(!scan.valid||!scan.stock.valid||scan.waste){
         if(settling())return true;
 #ifdef MK_PF_LIVE
+        if(!run.live.pinned)return stop("无法核实妨碍繁育的家具，请检查房间和抽屉");
         if(run.pf.started())return stop("家具清单或位置有变化，已停止布置，请核对房间和抽屉");
 #endif
         if(!run.checkFurniture)return skipRest("房间家具或抽屉暂不可读");
@@ -60,6 +61,24 @@ bool mkArrangeFurniture(ULONGLONG now){
         next.items.push_back(i);
     }
 #ifdef MK_PF_LIVE
+    if(!run.live.pinned){
+        try{
+            auto& work=run.pf;
+            auto key=px::householdKey(mkStudy,s,profiles,world,preferences);
+            if(!work.started()){
+                work.plan=pf::repair(s,profiles,world,mkStudy,preferences,next,run.flow.blockers);
+                if(work.plan.steps.empty())return false;
+                run.decorKey=key;
+                work.expected.rows=pf::index(next);
+                work.ready=true;
+                run.flow.planned();
+                Log("MK_PF repair 警告 · 家具妨碍繁育，正在收起"+run.flow.blockers);
+            }else if(!work.repairing()||key!=run.decorKey)return stop("收纳期间家园已变化，请重新布置");
+        }catch(const std::exception& e){
+            Log(std::string("MK_PF repair failed ")+e.what());
+            return stop("无法安全收纳影响繁育的家具，请检查摆放和支撑");
+        }
+    }
 #include "player_pf_apply.inl"
 #else
     if(run.checkFurniture){

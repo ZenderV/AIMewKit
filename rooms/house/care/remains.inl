@@ -79,7 +79,8 @@ bool mkClearRemains(ULONGLONG now){
 #endif
        world.slot!=slotName)return false;
     for(auto& c:s.cats){
-        if(!mewkit::home(c.location_key)||!c.active||c.record_only||preferences.locked.count(c.id)||
+        // Locks protect living cats. Death and identity are rechecked before dispatch.
+        if(!mewkit::home(c.location_key)||!c.active||c.record_only||
            !profiles.count(c.id)||!profiles.at(c.id).dead||!mewkit::findCat(s,c.id))continue;
         auto& g=profiles.at(c.id);
         auto confirmed=[&](){

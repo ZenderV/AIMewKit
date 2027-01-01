@@ -17,7 +17,6 @@ struct MKAvailability {
         if(!px::validInputs(mkStudy,s,profiles,w,menu)){*this={};return;}
         mkStudy.activate(w);
         if(!mkStudy.ready()){*this={};return;}
-        if(!mkStudy.record.history.active&&playerHouse.protectRetired(s))MKSave();
         if(!watchError.empty()||returnCount(s,w)){*this={};return;}
         auto cfg=preferences;
         cfg.rush=cfg.phased=cfg.newBlood=cfg.complement=true;

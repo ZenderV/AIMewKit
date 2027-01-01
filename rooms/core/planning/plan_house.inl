@@ -17,8 +17,7 @@ inline Today planHouse(const RoomSnapshot& s,const Profiles& profiles,const Worl
         if(housed){if(v.dead)++plan.remains;else ++plan.housed;}
         bool box=!w.box.empty()&&c.location_key==w.box;
         if(v.dead){
-            if(cfg.locked.count(c.id))v.role="遗体 · 已锁定";
-            else if(!housed||!c.active||c.record_only)v.role="死亡记录 · 不在可投送房间";
+            if(!housed||!c.active||c.record_only)v.role="死亡记录 · 不在可投送房间";
             else if(cfg.autoRooms&&cfg.autoRemains)v.role="遗体 · 待核实，优先捐给 NPC";
             else v.role="遗体 · 自动处理未开启";
             v.reserve=true;if(box)plan.complete=false;continue;

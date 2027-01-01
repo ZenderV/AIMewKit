@@ -89,7 +89,7 @@ inline Replay placeOne(const Demand& demand, const Job& job, const World& w) {
 
 // Lift dependents first. Repack only ordinary movable dependents in the same
 // room, keeping every unrelated piece and the exact identity of each copy.
-inline Replay withdraw(const Demand& demand, const Job& job, const Rows& owned) {
+inline Replay liftItems(const Demand& demand, const Job& job, const Rows& owned) {
     Replay result;
     if (owned.empty()) return result;
     auto home = puref::parse(demand.input.c_str());
@@ -102,7 +102,7 @@ inline Replay withdraw(const Demand& demand, const Job& job, const Rows& owned) 
         for (auto& i : job.items)
             if (i.room == room.name) {
                 if (owned.count(i.id)) {
-                    check(equal(i, owned.at(i.id)) && ordinaryEvolution(i), "ownership changed");
+                    check(equal(i, owned.at(i.id)) && !(i.flags & 2), "item changed");
                     lift.insert(int(ids.size()));
                 }
                 ids.push_back(i.id);
@@ -143,5 +143,10 @@ inline Replay withdraw(const Demand& demand, const Job& job, const Rows& owned) 
     for (auto& [id, i] : owned) check(result.finalRows.at(id).room.empty(), "missing withdrawal");
     result.mode = "withdraw";
     return result;
+}
+
+inline Replay withdraw(const Demand& demand, const Job& job, const Rows& owned) {
+    for (const auto& [id, item] : owned) check(ordinaryEvolution(item), "ownership changed");
+    return liftItems(demand, job, owned);
 }
 } // namespace mewkit::pf

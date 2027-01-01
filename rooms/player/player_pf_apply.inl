@@ -1,7 +1,7 @@
 // Called after the native scanner has verified room totals, stock and actor IDs.
     auto& work=run.pf;
     try{
-        if(!run.live.pinned||!run.current(s)||!today.safe||!today.pure||
+        if((!work.repairing()&&(!run.live.pinned||!today.safe||!today.pure))||!run.current(s)||
            !mkStudy.matches(s,slotName,profileMenu)||mkDate.paused())
             return stop("分房方案已变化，停止家具布置");
         auto path=pf::ledgerFile(MKSettings().parent_path(),slotName);
@@ -87,6 +87,14 @@
         run.scanSince=0;
         if(!pf::same(actual,work.expected.rows))return stop("家具数量、品质或摆放已变化，已停止布置");
         if(work.complete()){
+            if(work.repairing()){
+                if(!pf::same(actual,work.plan.finalRows))return stop("收纳结果与预演不符，请检查家具");
+                Log("MK_PF repair verified 已收起"+run.flow.blockers);
+                run.flow.repaired=true;run.flow.stage=workflow::Stage::Breed;
+                work={};run.live={};run.decorKey.clear();
+                controller.updated=controller.stableSince=0;g_last_poll=0;
+                return true; // fresh real-world decision, then normal pureF
+            }
             if(!pf::same(actual,work.plan.finalRows)||!run.live.project(s,world,today))
                 return stop("最终布局或房效未通过复核，已停止布置");
             if(work.labPlan){

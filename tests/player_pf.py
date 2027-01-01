@@ -69,7 +69,8 @@ def host_fixture(overlay, work):
 
 
 def verify(overlay, archive=None, compare_sim=False):
-    for source in [root/"rooms/player/player_status.hpp", root/"rooms/player/player_workflow.hpp",
+    for source in [root/"rooms/house/care/remains.inl", root/"rooms/player/player_house.inl",
+                   root/"rooms/player/player_status.hpp", root/"rooms/player/player_workflow.hpp",
                    *(root/"rooms/player").glob("player_pf*"),
                    *((root/"rooms/furniture"/f"pf_{key}.hpp") for key in ("input","model","grid","pack"))]:
         if source.read_text("utf8") != (overlay/source.name).read_text("utf8"):

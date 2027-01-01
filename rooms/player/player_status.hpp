@@ -87,6 +87,7 @@ std::string status(const Click& r,bool pending,bool inspecting,bool confirmGive)
     if(f.missingSince||r.liveWait)return "正在核对猫咪和房间资料";
     if(f.stage==Stage::Furniture&&r.pf.ready){
         const auto& plan=r.pf.plan;
+        if(plan.mode=="repair")return "警告 · 家具妨碍繁育，正在收起"+f.blockers;
         return steps(plan.mode=="new"?"摆放新增家具":plan.whole?"全屋重排家具":"调整家具",
                      r.pf.cursor,plan.steps.size(),"步");
     }
@@ -117,11 +118,12 @@ std::string summary(const Click& r,const std::string& msg){
         counts+=std::string(name)+" "+std::to_string(n)+" "+unit;
     };
     add(f.waste,"清便","处");add(r.cleared,"处理遗体","只");add(f.admitted,"新猫入屋","只");
-    add(r.moved.size(),"调整家具","件");add(f.shifted,"调房","只");
+    add(r.moved.size(),"调整家具","件");add(f.shifted,"调房","次");
     add(r.given,"投送","只");add(r.discarded,"丢弃活猫","只");add(f.boxed,"已入箱","只");
     if(!counts.empty())text+="\n"+counts;
     if(f.complete&&f.outing&&!f.quality.empty())text+="\n"+f.quality;
     if(r.unplaced>0&&!f.outing)text+="\n房外仍有 "+std::to_string(r.unplaced)+" 只，请手动核对";
+    if(!f.blockers.empty())text+=std::string("\n提醒 · ")+(f.repaired?"已收起影响繁育的":"请核对影响繁育的")+f.blockers;
     if(!f.notice.empty())text+="\n跳过家具调整 · "+f.notice;
     return text;
 }

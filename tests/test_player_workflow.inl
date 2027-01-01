@@ -1,7 +1,17 @@
 // Stand-ins only for host dependencies. The generated includes come from the
 // same click state, ready checks, player cycle and batch setup as the DLL.
 #include "cleaning.hpp"
+#include "cat_actions.hpp"
+#include "campaign.hpp"
+#include "replace_file.hpp"
 namespace roomcats {
+std::vector<NpcChoice> CatNpcChoices(const RoomSnapshot&,std::uint64_t){
+    return {{6,"Organ Grinder",true,"",false}};
+}
+bool QueueCatAction(const RoomSnapshot&,std::uint64_t id,CatActionKind kind,int npc,const std::string& marker){
+    CHECK(id==2&&kind==CatActionKind::Donate&&npc==6&&marker=="remains:302");
+    return true;
+}
 bool HasPendingCatMove(){return false;}
 std::vector<MoveChoice> CatMoveChoices(const RoomSnapshot& s,std::uint64_t){
     std::vector<MoveChoice> result;
@@ -55,7 +65,17 @@ struct {
     ULONGLONG updated=0,stableSince=0;
     void pause(const std::string& why){clickRun.end(why);}
 } controller;
-struct {Id id=0;} mkRemains;
+struct {
+    Id owner=0,id=0,seed=0;
+    int day=-1,npc=-1;
+    std::string slot;
+    ULONGLONG deadline=0;
+    bool done=false,failed=false;
+} mkRemains;
+std::string mkSaveBase;
+std::filesystem::path MKSettings(){return "settings.txt";}
+#include "player_house.inl"
+struct {void add(int,const std::string&) {}} mkJournal;
 struct {
     bool armed=false,pending=false,interrupted=false;
     std::string note;
@@ -68,8 +88,7 @@ struct {
 bool mkDefenseSwitch(){return false;}
 std::string mkTeam(const std::vector<Id>& ids){return std::to_string(ids.size());}
 std::string mkFingerprint(){return clickRun.live.proof();}
-bool mkCheckRemains(){return true;}
-bool mkClearRemains(ULONGLONG){return false;}
+#include "remains.inl"
 bool mkSurplus(ULONGLONG){return false;}
 bool acknowledge=false;
 void mkDeliveryCheck(){if(acknowledge)delivery.pending=false;}
@@ -162,8 +181,70 @@ void finish(){
     controller.note="已核对，请手动出发";
 #include "fixture_finish.inl"
 }
+void blockedRoom(){
+    reset(2,0);
+    auto& room=world.rooms.at("room:Floor1_Large");
+    world.rooms.at("room:Attic").sum.comfort=0;
+    auto idol=item(4,"special_fightidol");
+    idol.room="Floor1_Large";idol.grid=1;idol.actor=104;idol.x=-10;idol.y=-11;
+    auto couch=item(5,"special_comfortidol");
+    couch.room=idol.room;couch.grid=1;couch.actor=105;couch.x=-7;couch.y=-11;
+    f::Job job;job.items={idol,couch};
+    room.sum.comfort=5;
+    room.sum.add(decor::catalog().at(idol.key).value);
+    CHECK(roomPlaces(room,false)==0);
+    CHECK(pf::blocker(idol,world,mkStudy.record.history));
+    CHECK(!pf::blocker(couch,world,mkStudy.record.history));
+    auto rare=idol;rare.flags=2;
+    CHECK(!pf::blocker(rare,world,mkStudy.record.history));
+    auto stock=idol;stock.room.clear();
+    CHECK(!pf::blocker(stock,world,mkStudy.record.history));
+    preferences.rush=preferences.phased=preferences.newBlood=preferences.complement=true;
+    std::string warning;
+    auto replay=pf::repair(g_snapshot,profiles,world,mkStudy,preferences,job,warning);
+    CHECK(replay.mode=="repair"&&warning=="混沌雕像");
+    CHECK(replay.steps.size()==1&&replay.steps[0].id==4&&replay.steps[0].room.empty());
+    CHECK(pf::equal(replay.finalRows.at(5),couch)&&roomPlaces(room,false)==0);
+    CHECK(pf::repair(g_snapshot,profiles,world,mkStudy,preferences,{},warning).steps.empty());
+    for(auto& cat:g_snapshot.cats)cat.details.sex=0;
+    observe();
+    CHECK(pf::repair(g_snapshot,profiles,world,mkStudy,preferences,job,warning).steps.empty());
+    start(false);clickRun.flow.planned();clickRun.pf.plan=replay;clickRun.pf.ready=true;
+    clickRun.flow.blockers="混沌雕像";
+    CHECK(message().find("正在收起混沌雕像")!=std::string::npos);
+    clickRun.flow.repaired=true;clickRun.flow.complete=true;clickRun.end("布置完成");
+    CHECK(message().find("已收起影响繁育的混沌雕像")!=std::string::npos);
+    std::cout<<"Blocked room: remove fight idol only, preview, warning and unrelated failures OK\n";
+}
+void returnLocks(){
+    reset(2,0);
+    profiles[1].retired=profiles[2].retired=true;
+    profiles[2].dead=true;
+    CHECK(preferences.autoLockRetired&&playerHouse.protectRetired(g_snapshot));
+    CHECK(preferences.locked==std::set<Id>{1});
+    preferences.autoLockRetired=false;
+    profiles[3].retired=true;
+    CHECK(!playerHouse.protectRetired(g_snapshot)&&preferences.locked==std::set<Id>{1});
+    playerHouse.setLock(1,false);
+    preferences.autoLockRetired=true;
+    CHECK(playerHouse.protectRetired(g_snapshot)&&preferences.locked==std::set<Id>{3});
+}
+void lockedRemains(){
+    reset(2,0);
+    preferences.locked={1,2};
+    preferences.autoRooms=preferences.autoRemains=true;
+    start(false);clickRun.cleaned=true;
+    CHECK(!mkClearRemains(tickNow)&&!mkRemains.id);
+    profiles[2].dead=true;
+    CHECK(mkClearRemains(tickNow)&&mkRemains.id==2&&mkRemains.npc==6);
+    CHECK(preferences.locked.count(1)&&preferences.locked.count(2));
+    mkRemains={};
+}
 void run(){
     using namespace workflow;
+    returnLocks();
+    lockedRemains();
+    blockedRoom();
     int arranged=0,boxes=0,shortages=0;
     int sent[4]={},absent[4]={};
     for(int rooms=2;rooms<=5;rooms++)for(int phase=0;phase<4;phase++)

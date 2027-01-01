@@ -170,7 +170,7 @@ struct Options {
     bool tenTargets=false;
 #endif
     std::set<std::pair<Id,Id>> retiredUnlocked;
-    bool allowBorrow=true;
+    bool allowBorrow=true,autoLockRetired=true;
     bool confirmGive=true,furnish=true;
 #endif
 #endif

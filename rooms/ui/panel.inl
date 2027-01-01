@@ -35,6 +35,14 @@ void resetPlayerPanel();
 #endif
 void MKReset(){
 #ifdef MK_PLAYER
+#ifdef MK_PX_LIVE
+    // The native reward office hides the house but keeps its last snapshot.
+    // Hold this receipt only. mkDeliveryCheck verifies it on return.
+    if(clickRun.mode==PlayerClick::Arrange&&delivery.awaitingDialogue()&&
+       clickRun.current(g_snapshot)&&delivery.receipt.owner==clickRun.db&&
+       delivery.receipt.day==clickRun.day&&delivery.generation==clickRun.menu&&
+       GetTickCount64()<delivery.deadline)return;
+#endif
     resetPlayerPanel();
     if(clickRun.mode){clickRun.end("场景变化，已停止");controller.rooms=controller.admit=controller.team=false;}
 #ifdef MK_PX_LIVE

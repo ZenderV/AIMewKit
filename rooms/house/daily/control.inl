@@ -75,7 +75,7 @@ struct PlayerClick {
     int day=-1;
     unsigned menu=0;
     std::string slot,result,proof,prompt;
-    bool starting=false,waiting=false,approved=false,cleaning=false,cleaned=false,placed=false;
+    bool starting=false,waiting=false,approved=false,cleaning=false,cleaned=false,placed=false,skipSurplus=false;
     bool guestsDone=false,furnished=false,checkFurniture=false;
     size_t joined=0,unplaced=0;
     std::set<MKId> moved,skipped;

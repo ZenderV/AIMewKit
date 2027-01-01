@@ -108,7 +108,7 @@ void playerHud(){
     }else{
         ImGui::BeginDisabled(busy);
         if(button("一键布置",108))playerStart(PlayerClick::Arrange);
-        hint("先清便，再将未锁定的遗体交给风琴师，未解锁时丢弃。再接新猫入屋、摆家具和分房。富余猫可永久投送给 NPC，含幼猫。请先锁猫。");
+        hint("先清便，再将遗体交给风琴师（包括生前上锁的猫），未解锁时丢弃。再接新猫入屋、摆家具和分房。富余猫可永久投送给 NPC，含幼猫。请先锁猫。");
         ImGui::SameLine();
         if(button("分房 / 锁猫",118)){playerPanel.leave();g_open=true;}
         hint("手动分房、锁猫和设置");
@@ -131,7 +131,15 @@ void playerHud(){
         ImGui::PopTextWrapPos();ImGui::PopStyleColor();
         if(button(discard?"否，保留":give?"否，不投送":"取消",110)){
             Log(discard?"MK_INPUT 拒绝丢弃":give?"MK_INPUT 拒绝投送":"MK_INPUT 取消入箱");
+#ifdef MK_PX_LIVE
+            if(give){
+                clickRun.resetPrompt();clickRun.skipSurplus=true;
+                clickRun.flow.progress(GetTickCount64());
+                controller.updated=controller.stableSince=0;g_last_poll=0;
+            }else clickRun.end("已取消，未入箱");
+#else
             clickRun.end(give?"本次不再投送，已完成的布置保留":"已取消，未入箱");
+#endif
         }
         ImGui::SameLine();
         const std::string confirm=discard?"是，永久丢弃这只猫":give?"是，投送这只猫":"确认入箱 "+std::to_string(preferences.pureParty)+" 只";

@@ -121,6 +121,7 @@ void playerSettings(float em){
     count("最低留猫",preferences.minRoster,0,64,"达到下限就能出征。低于下限时会先询问，0 表示关闭下限。");
     count("出征数量",preferences.pureParty,1,4,"只负责把猫放入出征箱，出发由你决定。");
     count("额外留猫",preferences.pureExtra,0,4,"在育种所需的猫之外，再保留几只候选猫。");
+    toggle("归队猫自动上锁",preferences.autoLockRetired,"默认开启，保护已退休的猫。关闭不会解锁已锁的猫，手动解锁的选择会保留。");
     toggle("允许借用亲本",preferences.allowBorrow,"人手不够时可以选亲本出征，入箱前会询问。");
     ImGui::Spacing();ImGui::Separator();ImGui::Spacing();
     ImGui::TextColored({.16f,.32f,.29f,1},"一键布置");
@@ -130,14 +131,8 @@ void playerSettings(float em){
     ImGui::TextWrapped("没有 NPC 接收时，丢弃活猫始终需要你单独确认。");
     if(!preferences.confirmGive)ImGui::TextColored({.61f,.17f,.09f,1},"投送永久生效，想留下的猫请先锁定。");
     ImGui::EndDisabled();
-    ImGui::Spacing();ImGui::TextWrapped("一键布置先清便、处理未锁定的遗体，再接新猫、摆家具和分房。处理遗体不会弹出投送确认。");
-    ImGui::TextWrapped("锁猫照常分房和繁育，不投送、不丢弃、不自动出征。可手动入箱。"
-#ifdef MK_PX_LIVE
-        "多变异阶段归队猫按普通猫留种，已有锁保留。"
-#else
-        "退休猫回家默认锁定，手动解锁后会记住。"
-#endif
-        "");
+    ImGui::Spacing();ImGui::TextWrapped("一键布置先清便、处理遗体，再接新猫、摆家具和分房。处理遗体不会弹出投送确认。");
+    ImGui::TextWrapped("锁定只保护活猫，不投送、不丢弃、不自动出征。照常分房和繁育，可手动入箱。");
 #ifndef MK_PANEL_TEST
     if(auto plugin=GetModuleHandleW(L"MewKitPantry.dll")){
         using Control=int (__cdecl*)(int);
@@ -251,7 +246,7 @@ void playerRooms(float em,bool busy){
             }
             playerHit("lock"+number);
             ImGui::EndDisabled();
-            if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",locked?"点击解锁，退休猫解锁后也会记住":"可分房、繁育和手动入箱。禁止投送、丢弃和自动出征");
+            if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",locked?"点击解锁，退休猫解锁后也会记住":"活着时禁止投送、丢弃和自动出征。死亡后照常处理遗体");
             ImGui::PopID();
         }
     }
@@ -275,11 +270,7 @@ void playerRooms(float em,bool busy){
     if(!p.picks.empty()&&catButton("取消选择",-1)){p.picks.clear();p.notice.clear();}
     if(!busy&&p.picks.empty()){
         ImGui::Spacing();
-#ifdef MK_PX_LIVE
         ImGui::TextWrapped("锁猫照常分房、繁育，可手动入箱。可点“已锁”解除。");
-#else
-        ImGui::TextWrapped("锁猫照常分房、繁育，可手动入箱。退休猫默认锁定，可点“已锁”解除。");
-#endif
     }
     if(mk.running){
         ImGui::Text("移动中  %zu / %zu",mk.history.size(),mk.total);

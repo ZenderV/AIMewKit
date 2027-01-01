@@ -75,6 +75,7 @@ void mkWriteConfig(std::ostream& out,const mewkit::Options& cfg,const std::set<s
     if(cfg.labParts)out<<"@labParts\n";
 #ifdef MK_PLAYER
     for(auto [id,seed]:cfg.retiredUnlocked)out<<"@retiredUnlocked "<<id<<" "<<seed<<"\n";
+    if(!cfg.autoLockRetired)out<<"@noAutoLockRetired\n";
     if(!cfg.furnish)out<<"@keepFurniture\n";
     if(!cfg.confirmGive)out<<"@skipGivePrompt\n";
     out<<"@player "<<cfg.minRoster<<" "<<int(cfg.allowBorrow)<<"\n";
@@ -175,6 +176,7 @@ bool mkReadConfig(std::istream& in,mewkit::Options& cfg,std::set<std::string>& g
             if(line.find('-')!=line.npos||!(row>>id>>seed)||!id||!seed||seed==UINT64_MAX||
                (row>>rest)||!cfg.retiredUnlocked.emplace(id,seed).second)ok=false;
         }
+        else if(line=="@noAutoLockRetired"){if(!cfg.autoLockRetired)ok=false;cfg.autoLockRetired=false;}
         else if(line=="@keepFurniture"){if(!cfg.furnish)ok=false;cfg.furnish=false;}
         else if(line=="@skipGivePrompt"){if(!cfg.confirmGive)ok=false;cfg.confirmGive=false;}
         else if(line.rfind("@player ",0)==0){
@@ -518,12 +520,7 @@ void MKRefresh(const roomcats::RoomSnapshot& s){
 #ifdef MK_PLAYER
     if(mkPersistent()&&mkPrefsValid&&!mkDate.paused()&&!mkOriginCard.preparing){
         bool changed=playerHouse.restore(s);
-#ifdef MK_PX_LIVE
-        // The per-save takeover state is loaded after the roster stabilizes.
-        if(changed)MKSave();
-#else
         if(playerHouse.protectRetired(s)||changed)MKSave();
-#endif
     }
 #endif
     for(auto& [id,g]:profiles)for(auto& [key,level]:g.skills)if(!catalog.count(key))
@@ -556,6 +553,11 @@ void MKRefresh(const roomcats::RoomSnapshot& s){
 }
 #ifndef MK_PANEL_TEST
 void MKScan(bool tracking){
+#if defined(MK_PLAYER) && defined(MK_PX_LIVE) && !defined(MK_PANEL_TEST)
+    // NPC offices retain the old snapshot. It must not refresh profiles or
+    // replace the current save identity while the house is unavailable.
+    if(!g_has_house&&g_snapshot.in_house)return;
+#endif
     MKCatalog();
     const auto now=GetTickCount64();
     auto warn=[&](const roomcats::RoomSnapshot& s){

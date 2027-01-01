@@ -93,6 +93,7 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
         workflow::Run flow;
         bool checkFurniture=false,retriedDecor=false,furnished=false;
         std::set<Id> moved;
+        std::string decorKey;
         Id scanSince=0;
         bool current(const RoomSnapshot& s)const{return s.valid;}
     } run;

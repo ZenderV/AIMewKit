@@ -5,6 +5,51 @@
 // One actual household, one click. Execution, confirmation and receipts remain
 // in the host. Never keep a pointer to the planner's call-local Context.
 namespace mewkit::px {
+// Filter only the private planner input. Keep the live roster, aura totals,
+// slot identity and move receipts intact. Never invent a seed or parent.
+struct PlanningHouse {
+    RoomSnapshot subset;
+    World budget;
+    std::set<Id> skipped;
+    const RoomSnapshot& cats;
+    const World& world;
+
+    PlanningHouse(const RoomSnapshot& s,const Profiles& g,const World& w)
+        :cats(filter(s,g,w)),world(skipped.empty()?w:budget){}
+
+    const RoomSnapshot& filter(const RoomSnapshot& s,const Profiles& g,const World& w){
+        for(const auto& c:s.cats)if(unreadable(c,g))skipped.insert(c.id);
+        if(skipped.empty())return s;
+        subset=s;budget=w;
+        auto omit=[&](const Cat& c){
+            if(!skipped.count(c.id))return false;
+            if(home(c.location_key)&&budget.rooms.count(c.location_key)){
+                auto& cap=budget.rooms.at(c.location_key);
+                --cap.count;++cap.stationary;
+                budget.food=std::max(0,budget.food-1);
+            }
+            return true;
+        };
+        auto& list=subset.cats;
+        list.erase(std::remove_if(list.begin(),list.end(),omit),list.end());
+        return subset;
+    }
+    void restore(const RoomSnapshot& s,Today& plan)const{
+        if(skipped.empty())return;
+        for(const auto& c:s.cats)if(skipped.count(c.id)){
+            auto& row=plan.cats[c.id];
+            row.target=c.location_key;row.reserve=true;row.role="资料不全，原位保留";
+            if(home(c.location_key)){
+                ++plan.housed;
+                plan.pureKeep.insert(c.id);
+            }
+        }
+        for(auto& [key,cap]:plan.projected){
+            cap.count+=cap.stationary;cap.stationary=0;
+        }
+    }
+};
+
 struct PlayerGoal {
     Options cfg;
     std::set<std::string> goals;
@@ -72,9 +117,8 @@ inline bool validInputs(const PlayerStudy& study,const RoomSnapshot& s,const Pro
     std::map<std::string,int> counts;
     for(const auto& cat:s.cats){
         auto it=genes.find(cat.id);
-        if(cat.location&&(it==genes.end()||!it->second.complete))return false;
         if(!home(cat.location_key))continue;
-        if(it==genes.end()||it->second.dead||!w.aura.count(cat.id)||!w.rooms.count(cat.location_key))return false;
+        if((it!=genes.end()&&it->second.dead&&!unreadable(cat,genes))||!w.aura.count(cat.id)||!w.rooms.count(cat.location_key))return false;
         ++counts[cat.location_key];
     }
     for(const auto& [room,cap]:w.rooms)if(!findRoom(s,room)||counts[room]!=cap.count)return false;
@@ -98,6 +142,7 @@ inline std::string householdKey(const PlayerStudy& study,const RoomSnapshot& s,c
     }
     for(const auto& c:s.cats){
         k<<" C"<<c.id<<' '<<c.generation<<' '<<c.component;
+        if(unreadable(c,genes))k<<" X";
         if(!genes.count(c.id))continue;
         const auto& g=genes.at(c.id);
         k<<' '<<g.seed<<' '<<c.details.revision<<' '<<g.dead<<' '<<g.retired<<' '<<g.banned
@@ -172,17 +217,19 @@ struct LivePlan {
                 identity=key;storageFood=-1;
             }
         }else{
-            auto decision=PlayerGoal(study,cfg).decide(s,genes,w,box);
+            PlanningHouse view(s,genes,w);
+            auto decision=PlayerGoal(study,cfg).decide(view.cats,genes,view.world,box);
             auto& plan=decision.plan;
             if(!plan.complete||plan.remains||plan.incoming)return LiveStatus::NoPlan;
             // A verified single-sex household still needs the normal expedition
             // button. This exception never authorizes a move or a donation at home.
             if(!plan.pure||!plan.pair.a||!plan.pair.b||plan.pureKeep.empty()){
-                if(!box||plan.pair.a||!noPair(s,genes))return LiveStatus::NoPlan;
+                if(!box||plan.pair.a||!noPair(view.cats,genes))return LiveStatus::NoPlan;
             }
             if(!study.record.history.targets.goals.empty()&&
-               !px2::preserves(s,genes,study.record.history.targets.goals,plan.pureKeep,
+               !px2::preserves(view.cats,genes,study.record.history.targets.goals,plan.pureKeep,
                                study.record.history.active))return LiveStatus::NoPlan;
+            view.restore(s,plan);
             origins.clear();
             for(const auto& cat:s.cats){
                 if(!plan.cats.count(cat.id))return LiveStatus::Waiting;
@@ -197,7 +244,7 @@ struct LivePlan {
     }
     void pin(){pinned=true;}
     bool mayRelease(Id id,const Today& plan,const Options& cfg)const{
-        return pinned&&id&&plan.pure&&plan.complete&&plan.housed>cfg.minRoster&&
+        return pinned&&id&&origins.count(id)&&home(origins.at(id))&&plan.pure&&plan.complete&&plan.housed>cfg.minRoster&&
             !cfg.locked.count(id)&&!plan.pureKeep.count(id)&&!plan.essential.count(id)&&plan.cats.count(id)&&
             plan.pureKeep==fixed.pureKeep&&plannedPairs(plan)==plannedPairs(fixed);
     }

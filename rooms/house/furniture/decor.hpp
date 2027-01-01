@@ -28,7 +28,7 @@ struct Piece {
 };
 #include "placement.inl"
 struct Stock {bool valid=false;std::vector<Piece> pieces;};
-struct Scan {bool valid=false;std::vector<Piece> pieces;int waste=0;Layout layout;Stock stock;};
+struct Scan {bool valid=false;std::vector<Piece> pieces;int waste=0;Layout layout;Stock stock;bool layoutMismatch=false;};
 // The drawer owns furniture records, not FurniturePiece components.
 // 0xAFB63 resolves type 0x3EA. 0x1A6DD8 inserts pointers at +0x50 and
 // 0x1A6E0C increments +0x4C. An item being dragged isn't a confirmed slot.
@@ -110,7 +110,10 @@ Scan read(const RoomSnapshot& s,const World& w,Reader& mem){
     Id next=0;unsigned n=0;
     if(!mem.get(s.scene+0x20,next)||next!=table||!mem.get(table+0x3f00,next)||next!=list||
        !mem.get(list+12,n)||n!=count||!mem.get(list+16,next)||next!=items)return {};
-    if(!out.waste&&!out.layout.load(w,out.pieces))return {};
+    if(!out.waste&&!out.layout.load(w,out.pieces)){
+        out.layoutMismatch=true;
+        return out;
+    }
     out.stock=inventory(s.scene,table,mem,seen);
     out.valid=true;return out;
 }

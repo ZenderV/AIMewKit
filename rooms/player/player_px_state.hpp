@@ -88,10 +88,18 @@ inline bool rosterFacts(const RoomSnapshot& s,const Profiles& genes,ReadParents 
         if(c.parents.valid)w.family[c.id]=c.parents.ids;
         const auto it=genes.find(c.id);
         bool resident=home(c.location_key);
+#ifdef MK_PX_LIVE
+        if(resident&&(!c.active||c.record_only||!c.component||!c.location))return false;
+        if(unreadable(c,genes)){
+            key<<" X"<<c.id<<" "<<c.location_key;
+            continue;
+        }
+#else
         if(!c.details.valid||it==genes.end()||!it->second.complete||!it->second.seed||it->second.seed==UINT64_MAX){
             if(resident)return false;
             complete=false;continue;
         }
+#endif
         const auto& v=it->second;
         if(v.dead)continue;
 #ifdef MK_PX_LIVE

@@ -65,6 +65,9 @@ void observe(const Snapshot& s,const std::string& key,const Profiles& genes,cons
                 for(auto& x:d.bad)v+=" 坏="+x.name;
                 for(auto& x:d.diseases)v+=" 病="+x.name;
             }else v+=" 资料未齐";
+            if(c.details.valid&&(g==genes.end()||!g->second.complete||!g->second.gearKnown||
+                                !g->second.seed||g->second.seed==UINT64_MAX||!c.parents.valid))
+                v+=" 扩展资料未齐";
             if(c.parents.valid)v+=" 双亲="+to_string(c.parents.ids[0])+","+to_string(c.parents.ids[1]);
             if(g!=genes.end()){
                 if(died)v+=" 已死亡";

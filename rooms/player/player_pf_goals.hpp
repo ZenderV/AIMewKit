@@ -16,7 +16,7 @@ inline Demand demand(const RoomSnapshot& s, const Profiles& g, const World& w, c
     Demand d;
     std::set<Id> sources;
     for (auto& c : s.cats)
-        if (home(c.location_key) && plan.pureKeep.count(c.id)) {
+        if (home(c.location_key) && plan.pureKeep.count(c.id) && !px::unreadable(c, g)) {
             auto& v = g.at(c.id);
             if (px2::hits(v, sel.goals)) sources.insert(c.id);
             for (int j = 0; j < 10; ++j) {

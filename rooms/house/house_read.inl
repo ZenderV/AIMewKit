@@ -136,14 +136,13 @@ std::string mkSlot(const roomcats::RoomSnapshot&s,mewkit::campaign::Morning* arr
                 // resident in a second read before binding locks or actions.
                 using namespace mewkit::campaign;
                 bool matched=false;
-                int attempts=0;
                 for(auto& c:s.cats){
                     if(!c.active||c.record_only||!mewkit::home(c.location_key)||!c.details.valid)continue;
                     auto g=mewkit::genes(c.id,c.details.revision);
                     if(!g||!g->complete||!g->seed||g->seed==UINT64_MAX)continue;
                     auto proof=confirm(reader,path,name,s.game_day,c.id,Seeds{{c.id,g->seed}});
                     if(proof==Proof::Verified){matched=true;break;}
-                    if(++attempts==4||proof!=Proof::Roster)break;
+                    if(proof!=Proof::Roster&&proof!=Proof::Cat)break;
                 }
                 if(!matched){issue=mkSaveIssue="founder-resident";return {};}
                 issue=mkSaveIssue="founder";

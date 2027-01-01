@@ -3,11 +3,11 @@
 // transfer immediately. Never pass an unsubmitted list to the night planner.
 void playerPanelArrange();
 struct PlayerPanel {
-    bool settings=false,manual=false;
+    bool settings=false,manual=false,setup=false;
     std::set<MKId> picks;
     std::string notice,destination;
     char query[80]{};
-    void leave(){picks.clear();query[0]=0;settings=false;notice.clear();}
+    void leave(){picks.clear();query[0]=0;settings=setup=false;notice.clear();}
 } playerPanel;
 void resetPlayerPanel(){playerPanel={};}
 
@@ -104,9 +104,17 @@ void playerSettings(float em){
         if(ImGui::GetContentRegionAvail().x>47*em)ImGui::SameLine(19*em);
         ImGui::TextWrapped("%s",detail);
     };
-    ImGui::BeginChild("options",{0,0},ImGuiChildFlags_Borders);
+    ImGui::BeginChild(playerPanel.setup?"setup":"options",{0,0},ImGuiChildFlags_Borders);
 #ifdef MK_PX_PREVIEW
+#ifdef MK_PX_LIVE
+    if(playerPanel.setup){
+        ImGui::TextColored({.61f,.17f,.09f,1},"旧档初始化 · 安装前请先备份游戏存档");
+        ImGui::TextWrapped("从家中现有变异里选择想保留的部位，选择自动保存。想保留某只猫，请回分房单独锁定。选好后再点右上角的一键布置。");
+        ImGui::TextWrapped("这里不会重置进度或移动猫咪。当前版本不支持指定技能遗传。");
+    }
+#endif
     mkPxSettings();
+    if(playerPanel.setup){ImGui::EndChild();return;}
 #endif
     ImGui::BeginDisabled(!mkPrefsValid||mkDate.paused()||mk.running);
     ImGui::TextColored({.16f,.32f,.29f,1},"留猫与出征");
@@ -208,7 +216,11 @@ void playerRooms(float em,bool busy){
                 hover&&movable?IM_COL32(255,230,179,255):IM_COL32(255,249,231,168),.24f*em);
             float y=pos.y+(rowHeight-em)*.5f;
             const auto& d=c.details;
-            std::string info=playerDead(id)?"已故":profiles.count(id)&&profiles.at(id).retired?"退休":
+            std::string info=
+#ifdef MK_PX_LIVE
+                mewkit::px::unreadable(c,profiles)?"资料不全":
+#endif
+                playerDead(id)?"已故":profiles.count(id)&&profiles.at(id).retired?"退休":
                 !d.valid?"":std::string(d.sex==0?"公 ":d.sex==1?"母 ":"无 ")+std::to_string(d.age)+" 岁";
             float right=pos.x+w-(stats?9.f*em:0);
             if(movable){
@@ -305,10 +317,14 @@ void DrawMK(){
     const auto end=ImGui::GetCursorPosX()+ImGui::GetContentRegionAvail().x;
     if(catButton("分房",5*em,!p.settings))p.settings=false;
     playerHit("rooms");ImGui::SameLine();
-    if(catButton("设置",5*em,p.settings)){p.settings=true;p.picks.clear();p.notice.clear();}
+#ifdef MK_PX_LIVE
+    if(catButton("旧档初始化",7*em,p.settings&&p.setup)){p.leave();p.setup=p.settings=true;}
+    playerHit("setup");ImGui::SameLine();
+#endif
+    if(catButton("设置",5*em,p.settings&&!p.setup)){p.leave();p.settings=true;}
     playerHit("settings");ImGui::SameLine();ImGui::AlignTextToFramePadding();
     ImGui::Text("   第 %d 天",s.game_day);
-    if(end>35*em){
+    if(end>43*em){
         const auto locks=std::count_if(s.cats.begin(),s.cats.end(),[](const auto& c){
             return c.active&&!c.record_only&&preferences.locked.count(c.id)&&!playerDead(c.id);
         });
@@ -317,6 +333,15 @@ void DrawMK(){
     ImGui::SameLine(end-7*em);ImGui::BeginDisabled(busy||mkDate.paused());
     if(catButton("一键布置",7*em,true)){p.leave();playerPanelArrange();}
     playerHit("arrange");ImGui::EndDisabled();
+#ifdef MK_PX_LIVE
+    int skipped=0;
+    MKId firstSkipped=0;
+    for(const auto& c:s.cats)if((mewkit::home(c.location_key)||c.location_key.rfind("box:",0)==0)&&
+                                  mewkit::px::unreadable(c,profiles)){
+        if(!skipped++)firstSkipped=c.id;
+    }
+    if(skipped)ImGui::TextColored({.61f,.17f,.09f,1},"资料不全 %d 只（#%llu），自动操作将保留原位。",skipped,(unsigned long long)firstSkipped);
+#endif
     if(!preferences.confirmGive&&mkPrefsValid&&!mkDate.paused())
         ImGui::TextColored({.61f,.17f,.09f,1},"一键布置会直接投送富余猫，包括新猫、特殊来猫和永久幼猫。请先锁定想留下的猫。");
     if(mkDate.paused()){

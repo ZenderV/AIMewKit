@@ -84,7 +84,8 @@ void mkLiveUpdate(){
             px::dispatch(s,profiles,world,px::PlayerGoal(mkStudy,preferences),today,mkAfter);
         }else if(!world.boss.empty()&&world.countdown==1){
             // Keep the existing defense reservation as an additional veto.
-            today.tomorrow=propose(s,profiles,world,preferences,watch.goals).tomorrow;
+            px::PlanningHouse view(s,profiles,world);
+            today.tomorrow=propose(view.cats,profiles,view.world,preferences,watch.goals).tomorrow;
         }
     }catch(...){
         today={};today.complete=false;run.liveStatus=MKLiveStatus::Changed;
@@ -114,6 +115,12 @@ bool mkLivePaused(ULONGLONG now){
         if(!world.effects)reason="未能核实房间效果，请完成对话并等待家园加载后重试";
         else if(!world.defenseKnown)reason="未能核实守家状态，请等待家园加载后重试";
         else if(!world.resources)reason="未能核实口粮等资源，请等待家园加载后重试";
+    }
+    if(reason.empty()&&r.liveStatus==MKLiveStatus::NoPlan){
+        for(const auto& c:g_snapshot.cats)if(mewkit::home(c.location_key)&&mewkit::px::unreadable(c,profiles)){
+            reason="已跳过资料不全的猫（#"+std::to_string(c.id)+"）。其余住户暂无可用方案，请检查亲本和房间。";
+            break;
+        }
     }
     r.end(!reason.empty()?reason:r.liveStatus==MKLiveStatus::NoPlan?"未找到可用的繁育方案，请检查亲本、房间和住户。":
           r.liveStatus==MKLiveStatus::Unsafe?"房效不足以执行原定分房，已停止，请检查后重新布置。":

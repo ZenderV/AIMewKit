@@ -308,8 +308,33 @@ void fixture(){
     f::Job job;
     const auto name="set_spider_candelabra";
     for(Id i=1;i<=3;i++)job.items.push_back(item(i,name));
+    {
+        // An extended room can hold placements outside the original board.
+        // Its furniture is not an instruction to move or discard any cat.
+        decor::Layout grid;
+        CHECK(!grid.load(w,{{a.nursery,"object_bed",false,26,-9}}));
+        CHECK(grid.load(w,{{a.nursery,"object_bed",false,-9,-9}}));
+    }
     exploration(s,genes,w,a);
     storageCases(s,genes,w,a);
+    {
+        auto partial=s;
+        auto unknown=s.cats.back();
+        unknown.id=3;unknown.component=23;unknown.details.valid=false;
+        partial.cats.push_back(unknown);
+        auto projected=a;
+        auto actual=w;
+        actual.aura[3].negativeHealth=2;
+        ++actual.rooms.at(a.nursery).count;
+        projected.projected=actual.rooms;
+        projected.housed=3;
+        projected.cats[3].target=a.nursery;
+        projected.pureKeep={1,2,3};
+        auto model=puref::parse(pf::packet(partial,genes,actual,projected,job,"single",{}).c_str());
+        CHECK(model.rooms[0].count==3&&model.rooms[0].negativeHealth==2);
+        projected.cats[3].target="room:Attic";
+        rejects([&]{pf::packet(partial,genes,actual,projected,job,"single",{});});
+    }
     auto packet=pf::packet(s,genes,w,a,job,"single",{1,2,3});
     auto mixed=w;
     mixed.aura.at(1).observe("Health",3);

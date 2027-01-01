@@ -17,7 +17,7 @@ inline bool compatible(const Capacity& cap,bool disease){
 }
 inline int roomPlaces(const Capacity& cap,bool preserve){
     if(cap.count<0||!compatible(cap,preserve)||!std::isfinite(cap.sum.comfort)||cap.sum.comfort<0)return 0;
-    return 4+int(std::floor(std::min(10000.,cap.sum.comfort)));
+    return std::max(0,4+int(std::floor(std::min(10000.,cap.sum.comfort)))-cap.stationary);
 }
 inline int returnCount(const RoomSnapshot& s,const World& w){
     if(w.box.empty())return 0;

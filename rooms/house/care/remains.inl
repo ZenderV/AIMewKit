@@ -82,6 +82,9 @@ bool mkClearRemains(ULONGLONG now){
         // Locks protect living cats. Death and identity are rechecked before dispatch.
         if(!mewkit::home(c.location_key)||!c.active||c.record_only||
            !profiles.count(c.id)||!profiles.at(c.id).dead||!mewkit::findCat(s,c.id))continue;
+#ifdef MK_PX_LIVE
+        if(mewkit::px::unreadable(c,profiles))continue;
+#endif
         auto& g=profiles.at(c.id);
         auto confirmed=[&](){
 #ifdef MK_PANEL_TEST

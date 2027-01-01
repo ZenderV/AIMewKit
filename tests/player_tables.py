@@ -1,4 +1,4 @@
-"""Compare generated player inputs with 0.1.11 without storing any game tables."""
+"""Check pinned player inputs and every native mutation without storing any game tables."""
 from hashlib import sha256
 import re
 
@@ -27,6 +27,14 @@ def digest(overlay):
 
 
 def verify(overlay):
-    if digest(overlay) != "dfbc2255777f115e57d29a404126eee68523aed8a9e98f556c567af1f0bfab63":
-        raise ValueError("Player tables differ from 0.1.11")
-    print("Player 0.1.11 input tables matched (20 files, excluding localized labels).")
+    from rooms.generators.traits import catalog
+    expected = set(catalog())
+    reader = (overlay/'trait_catalog.generated.hpp').read_text('utf8')
+    readable = {f'M/{part}/{n}' for part,n in re.findall(r'\{"(\w+)", (-?\d+), (?:false|true), "', reader)}
+    values = set(re.findall(r'"(M/[^"]+)"', (overlay/'part_values.inl').read_text('utf8')))
+    if expected != readable or expected != values:
+        raise ValueError("Player tables omit or add native mutations")
+    actual = digest(overlay)
+    if actual != "cf505bae0d76a5ccc66316719493d10a69fc5f5a78b08c03d080e0d6615f2d25":
+        raise ValueError(f"Player tables differ from pinned inputs {actual}")
+    print(f"Player input tables matched, {len(expected)} mutations (20 files, excluding localized labels).")

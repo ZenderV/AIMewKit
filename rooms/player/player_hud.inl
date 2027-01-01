@@ -112,7 +112,7 @@ void playerHud(){
         hint("先清便、处理遗体、接纳新猫和摆家具，再处理富余猫，最后调房。\n富余猫可能包括新猫、特殊来猫和永久幼猫。送出无法撤销，请先锁定想留下的猫。");
         ImGui::SameLine();
         if(button("分房 / 锁猫",118)){playerPanel.leave();g_open=true;}
-        hint("手动分房、锁猫和设置");
+        hint("手动分房、锁猫和设置。旧存档可先点旧档初始化，选择要保留的变异。");
         ImGui::EndDisabled();
     }
 #ifdef MK_PX_LIVE

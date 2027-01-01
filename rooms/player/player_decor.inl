@@ -32,6 +32,10 @@ bool mkArrangeFurniture(ULONGLONG now){
     if(!scan.valid||!scan.stock.valid||scan.waste){
         if(settling())return true;
 #ifdef MK_PF_LIVE
+        if(scan.layoutMismatch&&!run.checkFurniture&&!run.pf.started()){
+            if(!run.live.pinned)return stop("家具摆位与原版网格不符，无法自动收纳。请手动检查房间后再布置");
+            return skipRest("家具摆位与原版网格不符，已保留原布局。请检查扩房或家具 Mod");
+        }
         if(!run.live.pinned)return stop("无法核实妨碍繁育的家具，请检查房间和抽屉");
         if(run.pf.started())return stop("家具清单或位置有变化，已停止布置，请核对房间和抽屉");
 #endif

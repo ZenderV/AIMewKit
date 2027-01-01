@@ -1,5 +1,16 @@
 // Opt-in dev build only. The old player proposal remains the sole execution source.
 namespace px {
+#ifdef MK_PX_LIVE
+// Missing personal data must never stand in for a missing physical actor.
+inline bool unreadable(const Cat& c,const Profiles& genes){
+    auto it=genes.find(c.id);
+    if(it==genes.end())return true;
+    const auto& v=it->second;
+    return !c.details.valid||!v.complete||!v.seed||v.seed==UINT64_MAX||
+           (!v.dead&&(!v.gearKnown||!c.parents.valid||c.details.age<0||v.aging<0||v.aging>2));
+}
+
+#endif
 inline bool qualifiedResident(const Cat& c,const Genes& v){
     if(!c.active||c.record_only||!c.details.valid||!home(c.location_key)||!v.complete||v.dead||
        !pure_stock::healthyFull(genetic7(c),c.details.inbreeding,!birthDefects(v)&&!v.slots))return false;
@@ -18,6 +29,9 @@ inline Progress observeRoster(const RoomSnapshot& s,const Profiles& genes,const 
     for(const auto& c:s.cats){
         if(!genes.count(c.id))continue;
         const auto& v=genes.at(c.id);
+#ifdef MK_PX_LIVE
+        if(unreadable(c,genes))continue;
+#endif
         if(!qualifiedResident(c,v))continue;
         history.qualified=true;
         if(!eligible(c,v))continue;

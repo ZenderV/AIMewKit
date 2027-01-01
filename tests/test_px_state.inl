@@ -22,7 +22,13 @@ void testPxState(mewkit::RoomSnapshot s,mewkit::Profiles g,mewkit::World w,
     read("");CHECK(study.status==Observation::Temporary&&!study.select(true));
     read("../invalid");CHECK(study.status==Observation::Temporary&&fs::is_empty(dir));
     s.suspended=true;read(a);CHECK(!study.ready());
-    s.suspended=false;g[2].complete=false;read(a);CHECK(!study.ready());
+    s.suspended=false;g[2].complete=false;
+#ifdef MK_PX_LIVE
+    read(a);CHECK(study.ready()&&!study.facts.frame.cats.count(2));
+    CHECK(study.facts.frame.cats.count(1)&&fs::remove(file));study={};
+#else
+    read(a);CHECK(!study.ready());
+#endif
     g[2].complete=true;poll(a);CHECK(!study.ready()&&fs::is_empty(dir));
     poll(a);CHECK(study.ready()&&!study.record.twins&&study.record.first<0);
     auto stamp=fs::last_write_time(file)-std::chrono::seconds(10);

@@ -196,7 +196,11 @@ inline std::vector<Id> candidates(const RoomSnapshot& s,const Profiles& g,const 
         auto& mates=line.partners.begin()->second;
         if(mates.size()==1)keep.insert(*mates.begin());
     }
+    int stationary=0;
     for(auto& c:s.cats)if(home(c.location_key)){
+#ifdef MK_PX_LIVE
+        if(a.pureKeep.count(c.id)&&px::unreadable(c,g)){++stationary;continue;}
+#endif
         if(!c.active||c.record_only||!c.details.valid||!g.count(c.id)||!a.cats.count(c.id)||
            !w.aura.count(c.id)||!w.rooms.count(c.location_key)||!index.emplace(c.id,&c).second)return {};
         auto& v=g.at(c.id);
@@ -225,7 +229,7 @@ inline std::vector<Id> candidates(const RoomSnapshot& s,const Profiles& g,const 
 #endif
         living.push_back(&c);best=std::max(best,genetic7(c));
     }
-    if(int(living.size())!=a.housed)return {};
+    if(int(living.size())+stationary!=a.housed)return {};
     for(auto id:a.team){
 #ifdef MK_BETA_PURE
         if(a.pure&&!cfg.autoTeam&&!cfg.fieldGraduate&&cfg.quest.empty())continue;

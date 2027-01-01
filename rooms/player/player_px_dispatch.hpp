@@ -16,7 +16,11 @@ inline std::string dispatchKey(const RoomSnapshot& s,const Profiles& g,const Wor
         effects(room.sum);
     }
     for(const auto& c:s.cats)if(home(c.location_key)){
-        if(!g.count(c.id)||!w.aura.count(c.id))return {};
+        if(!w.aura.count(c.id))return {};
+        if(unreadable(c,g)){
+            key<<" X"<<c.id<<' '<<c.location_key;
+            effects(w.aura.at(c.id));continue;
+        }
         const auto& v=g.at(c.id);
         key<<" C "<<c.id<<' '<<c.location_key<<' '<<w.canBox.count(c.id)<<' '
            <<c.details.age<<' '<<v.injuries<<' '<<v.slots<<' '<<v.fertility<<' '<<v.libido;
@@ -101,11 +105,22 @@ inline BoxForecast forecastBox(const RoomSnapshot& s,const Profiles& g,World w,
             if(--a.retained[j]==0)a.playerRisk=true;
     }
     a.purePreview=true;
-    return afterBox(s,g,w,goal.cfg,goal.goals,a);
+    // The scratch census excludes the cats staying in place. The UI counts them.
+    int stationary=0;
+    for(const auto& [key,room]:w.rooms)stationary+=room.stationary;
+    if(!stationary)return afterBox(s,g,w,goal.cfg,goal.goals,a);
+    auto trial=a;
+    trial.housed-=stationary;
+    auto result=afterBox(s,g,w,goal.cfg,goal.goals,trial);
+    if(result.residents)result.residents+=stationary;
+    return result;
 }
 
-inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
+inline void dispatch(const RoomSnapshot& live,const Profiles& g,const World& actual,
                      const PlayerGoal& goal,Today& a,BoxForecast& post){
+    PlanningHouse view(live,g,actual);
+    const auto& s=view.cats;
+    const auto& w=view.world;
     const auto& cfg=goal.cfg;
     const int n=cfg.pureParty;
     post={};a.playerExact=false;a.playerRisk=false;a.borrowed.clear();
@@ -114,7 +129,7 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
         post={};post.issue=std::move(reason);
     };
     if(n<1||n>4||!a.complete||a.remains||a.incoming||!w.effects||!w.resources||
-       !w.defenseKnown||w.box.empty()||!findPlace(s,w.box)||returnCount(s,w)||!a.mission.issue.empty())
+       !w.defenseKnown||w.box.empty()||!findPlace(s,w.box)||returnCount(live,actual)||!a.mission.issue.empty())
         return refuse("无法核实出征条件，请检查家园、任务和出征箱。");
     if(!w.boss.empty()&&w.countdown<=1)return refuse("临近守家，暂停自动选猫。");
     const bool starter=!a.pure&&!a.pair.a&&LivePlan::noPair(s,g);
@@ -136,7 +151,7 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
     for(auto id:a.team)if(!canDepart(s,g,w,cfg,a,id)||parents.count(id)||
         (!starter&&!a.pureKeep.count(id))||!away.insert(id).second)
         return refuse("出征资格或亲本已变化，请重新选猫。");
-    if(int(away.size())>n||!departures(s,w,a,away).conflict.empty())
+    if(int(away.size())>n||!departures(live,actual,a,away).conflict.empty())
         return refuse("出征后房间不安全，请先检查家园。");
     const int regular=int(a.team.size());
     bool solePair=false;
@@ -169,7 +184,7 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
             if(row.carrier&&(!a.partBackups||px_crew::blocked(row,a.pureStable,goal.inherited,
                                                               a.purePairs,guard.before,goal.inherited)))continue;
             away.insert(id);
-            if(!guard.safe(away)||!departures(s,w,a,away).conflict.empty()){
+            if(!guard.safe(away)||!departures(live,actual,a,away).conflict.empty()){
                 away.erase(id);continue;
             }
             a.borrowed.push_back(id);a.team.push_back(id);

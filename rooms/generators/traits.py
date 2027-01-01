@@ -34,20 +34,15 @@ def generate(emit):
     # The host can have negative IDs represented as -2, not unsigned integers.
     if len(native)!=761 or native!=set(records):
         raise ValueError('Mutation catalog differs from the pinned reader')
-    # Player decision values are frozen at 0.1.11. The standalone core uses catalog().
-    del records['M/mouth/329']
-    records['M/mouth/328']=(7,0,0,0,0,0,0,0,0,0,1)
-    # The host reader has a second stat table. Keep its flags and deltas consistent.
+    # Never prune mutations from the reader. A missing key invalidates the
+    # entire cat. Keep only the historical disorder adjustments.
     replacements={
-        '"mouth", 328,': (5, 2, 0),
         '"Boils",': (5, -1, -2),
         '"Declawed",': (0, -2, -3),
         '"FelineAids",': (4, -1, 0),
     }
     result=[]
     for line in reader.splitlines(keepends=True):
-        if line.startswith('    {"mouth", 329,'):
-            continue
         for key,(index,current,previous) in replacements.items():
             if line.startswith('    {'+key):
                 start=line.rindex('{')+1

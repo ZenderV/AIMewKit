@@ -74,11 +74,80 @@ void observe(PlayerStudy& h,const RoomSnapshot& s,const Profiles& g,const World&
 
 #include "test_px_dispatch.inl"
 
+void testOldHouse(RoomSnapshot base,Profiles plain,World real,Options cfg){
+    cfg.pureParty=1;cfg.minRoster=0;
+    int cases=0;
+    for(int day:{3,63,1011})for(int fault=0;fault<8;++fault){
+        auto s=base;auto g=plain;auto w=real;
+        s.game_day=day;
+        auto& c=s.cats.back();
+        auto id=c.id;
+        switch(fault){
+            case 0:g.erase(id);break;
+            case 1:c.details.valid=false;break;
+            case 2:g.at(id).complete=false;break;
+            case 3:g.at(id).gearKnown=false;break;
+            case 4:g.at(id).seed=0;break;
+            case 5:c.parents.valid=false;w.family.erase(id);break;
+            case 6:c.details.age=-1;break;
+            case 7:--w.rooms.at(c.location_key).count;c.location_key=w.box;c.location=11;g.erase(id);break;
+        }
+        const bool box=fault==7;
+        PlayerStudy h;observe(h,s,g,w);
+        PlanningHouse view(s,g,w);
+        CHECK(view.skipped.size()==1&&view.skipped.count(id));
+        CHECK(view.world.food==w.food-int(!box));
+        if(!box)CHECK(roomPlaces(view.world.rooms.at(c.location_key),false)==7);
+        auto prep=propose(view.cats,g,view.world,cfg,{});
+        view.restore(s,prep);
+        CHECK(prep.complete&&prep.cats.at(id).target==c.location_key);
+        LivePlan live;Today a;
+        CHECK(live.update(h,s,g,w,cfg,1,false,false,a)==LiveStatus::Ready);
+        CHECK(a.pure&&a.safe&&a.complete&&a.housed==8-int(box));
+        CHECK(a.cats.at(id).target==c.location_key&&a.pair.a!=id&&a.pair.b!=id);
+        int total=0;
+        for(auto& [k,r]:a.projected){total+=r.count;CHECK(!r.stationary&&r.count<=roomPlaces(r,false));}
+        CHECK(total==a.housed);
+        live.pin();
+        CHECK(!live.mayRelease(id,a,cfg));
+        if(a.shifts){
+            Roster moves;moves.observe(s);
+            CHECK(mkBuild(MKBatch::Rooms,moves,s,w,a)&&!moves.plans.count(id));
+        }
+        auto ids=mewkit_surplus::candidates(s,g,w,cfg,a,{});
+        CHECK(std::find(ids.begin(),ids.end(),id)==ids.end());
+        if(!box){
+            LivePlan trip;BoxForecast after;
+            CHECK(trip.update(h,s,g,w,cfg,1,false,false,a,true)==LiveStatus::Ready);
+            dispatch(s,g,w,PlayerGoal(h,cfg),a,after);
+            CHECK(a.playerExact&&a.team.size()==1&&a.team.front()!=id);
+            CHECK(after.issue.empty()&&after.residents==7&&after.added==1);
+        }
+        auto ok=base;ok.game_day=day;
+        observe(h,ok,plain,real);
+        CHECK(live.update(h,ok,plain,real,cfg,1,false,false,a)==LiveStatus::Changed);
+        live.afterDelivery();
+        CHECK(live.update(h,ok,plain,real,cfg,1,false,false,a)==LiveStatus::Ready);
+        CHECK(h.facts.frame.cats.count(id));
+        ++cases;
+    }
+    // Missing data on a surplus day must not suppress every other offer.
+    auto scarce=real;scarce.food=4;
+    auto partial=plain;partial.erase(8);
+    PlayerStudy owner;observe(owner,base,partial,scarce);
+    LivePlan view;Today limited;
+    CHECK(view.update(owner,base,partial,scarce,cfg,1,false,false,limited)==LiveStatus::Ready);
+    auto surplus=mewkit_surplus::candidates(base,partial,scarce,cfg,limited,{});
+    CHECK(!surplus.empty()&&std::find(surplus.begin(),surplus.end(),8)==surplus.end());
+    std::cout<<"Old saves: "<<cases<<" partial records, occupancy, dispatch and recovery OK\n";
+}
+
 void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     s.scene=10;w.slot="steamcampaign01-"+std::string(16,'a');slotName=w.slot;
     cfg.minRoster=0;
     CatLocation box;box.key=w.box;box.kind=LocationKind::Box;box.component=11;
     s.locations.push_back(box);
+    testOldHouse(s,g,w,cfg);
     auto base=s;
     auto plain=g;
     int compared=0;

@@ -32,7 +32,12 @@ struct Capacity {
     Effects sum;
     int count=0;
     int tenRoom=0; // 1 exploration, -1 existing effect without exploration incentives
-    double net()const{return sum.comfort-std::max(0,count-4);}
+#ifdef MK_PX_LIVE
+    int stationary=0; // Only in the player planning copy. Effects remain in sum.
+#else
+    static constexpr int stationary=0;
+#endif
+    double net()const{return sum.comfort-std::max(0,count+stationary-4);}
     void adjust(const Effects& delta,int sign){count+=sign;sum.add(delta,sign);}
     double stress()const{
         if(!count)return 0;

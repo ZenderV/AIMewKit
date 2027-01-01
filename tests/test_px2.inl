@@ -106,6 +106,18 @@ void testPx2(mewkit::RoomSnapshot s, mewkit::Profiles g, mewkit::World w, mewkit
     Today today;
     CHECK(plan.update(study, s, g, w, cfg, 1, false, false, today) == px::LiveStatus::Ready);
     CHECK(today.team.empty() && today.safe && today.pure);
+    {
+        auto partial=g;
+        partial.erase(20);
+        px::PlayerStudy check=study;
+        fixture::observe(check,s,partial,w);
+        px::LivePlan filtered;
+        Today next;
+        CHECK(filtered.update(check,s,partial,w,cfg,1,false,false,next)==px::LiveStatus::Ready);
+        CHECK(next.safe&&next.housed==20&&next.pureKeep.count(20));
+        CHECK(next.cats.at(20).target==s.cats.back().location_key);
+        CHECK(check.record.history.targets.goals==goals);
+    }
     plan.pin();
     CHECK(study.choose(s, g, goals, false));
     CHECK(plan.update(study, s, g, w, cfg, 1, false, false, today) == px::LiveStatus::Changed);

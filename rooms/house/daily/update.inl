@@ -77,8 +77,15 @@ void mkUpdate(bool npc){
     }else
 #endif
     {
+#ifdef MK_PX_LIVE
+        mewkit::px::PlanningHouse view(g_snapshot,profiles,world);
+        today=mewkit::propose(view.cats,profiles,view.world,preferences,watch.goals,
+            (npc||controller.team||proposal==MKBatch::Team)?&mkAfter:nullptr);
+        view.restore(g_snapshot,today);
+#else
         today=mewkit::propose(g_snapshot,profiles,world,preferences,watch.goals,
             (npc||controller.team||proposal==MKBatch::Team)?&mkAfter:nullptr);
+#endif
 #ifdef MK_PLAYER
         if(clickRun.mode==PlayerClick::Box&&!mk.running&&(npc||proposal==MKBatch::Team))
             mewkit::playerOffer(g_snapshot,profiles,world,preferences,watch.goals,today,mkAfter);

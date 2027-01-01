@@ -15,6 +15,9 @@ bool mkPlayerEntry(mewkit::Roster& dest){
     auto add=[&](Id id,const std::set<std::string>& choices,Id seed){
         auto cat=visitor(s,id);
         if(!cat||!profiles.count(id)||!world.aura.count(id))return;
+#ifdef MK_PX_LIVE
+        if(px::unreadable(*cat,profiles))return;
+#endif
         const auto& g=profiles.at(id);
         if(!g.complete||g.dead||!seed||seed==UINT64_MAX||g.seed!=seed)return;
         const roomcats::CatLocation* best=nullptr;

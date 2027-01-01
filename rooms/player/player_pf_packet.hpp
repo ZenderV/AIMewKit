@@ -57,10 +57,17 @@ inline std::string packet(const RoomSnapshot& s,const Profiles& g,const World& w
     std::map<std::string,std::vector<const Cat*>> groups;
     int twins=0,total=0;
     for(const auto& c:s.cats)if(home(c.location_key)){
+        const auto& target=a.cats.at(c.id).target;
+        check(w.rooms.count(target),"unknown room");
+        groups[target].push_back(&c);
+        ++total;
+        if(px::unreadable(c,g)){
+            check(target==c.location_key&&a.pureKeep.count(c.id),"unverified move");
+            continue;
+        }
         auto& v=g.at(c.id);
-        check(c.details.valid&&v.complete&&!v.dead&&w.rooms.count(a.cats.at(c.id).target),"unknown resident");
-        groups[a.cats.at(c.id).target].push_back(&c);
-        twins+=sources?sources->count(c.id):v.has(px::twin);++total;
+        check(!v.dead,"unknown resident");
+        twins+=sources?sources->count(c.id):v.has(px::twin);
     }
     check(total==a.housed,"resident mismatch");
     std::ostringstream out;out.imbue(std::locale::classic());out<<std::setprecision(17);
@@ -100,11 +107,12 @@ inline std::string packet(const RoomSnapshot& s,const Profiles& g,const World& w
         std::vector<const Cat*> adults;
         bool older=false,injured=false,sick=false;
         for(auto c:group){
-            auto& v=g.at(c->id);
-            older|=v.aging>0;injured|=v.injuries>0;sick|=v.slots>0;
             const auto& aura=w.aura.at(c->id);
             negative+=aura.negativeHealth;
             noKittens+=aura.preventKittens;prevent+=aura.preventIncest;allowGay+=aura.allowGayKittens;
+            if(px::unreadable(*c,g))continue;
+            auto& v=g.at(c->id);
+            older|=v.aging>0;injured|=v.injuries>0;sick|=v.slots>0;
             if(adult(*c,v))adults.push_back(c);
         }
         auto& z=room.sum;

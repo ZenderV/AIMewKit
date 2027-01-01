@@ -4,6 +4,8 @@
 
 ## 从克隆到玩家安装包
 
+默认构建 v0.2.0 玩家包，启用 pureX 2.0 和 pureF。使用 `--test` 运行安装器测试前请完全退出游戏。游戏运行期间可以编译打包，设置环境变量 `AIMEWKIT_GAME` 指向游戏目录，运行 `python -B -X utf8 -m tests.installer --manual-only` 核对默认输出包的手动安装与移除。还可单独运行 `python -B -X utf8 -m tests.preview --release` 核对玩家构建的合成家园。
+
 在 Windows x64 上安装 Git 和 64 位 Python，以下命令使用 Python 3.13。打包调用 Windows 的 .NET Framework 4.x 编译器 `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`。无需 Visual Studio。首次构建需访问 PyPI 和 GitHub。
 
 克隆后在仓库根目录打开 PowerShell。把示例路径换成本机 Steam Build 27561992 的游戏目录。只需其中的 `Mewgenics.exe` 和 `resources.gpak`，无需旧版游戏、开发目录、预装 Mod 或存档。
@@ -14,9 +16,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --test
 ~~~
 
-成功后得到 `releases/AIMewKit-v0.1.12.zip`。解压后可按[安装说明](../distribution/installer/安装说明.txt)使用，也可以按[手动安装指南](../distribution/installer/手动安装指南.txt)生成侧栏后自行复制。两份 DLL、生成表、编译日志及安装器中间文件位于 `build/beta-27561992/player-0.1.12/`。构建不启动游戏，不向游戏安装目录写入插件。
+成功后得到 `releases/AIMewKit-v0.2.0.zip`。解压后可按[安装说明](../distribution/installer/安装说明.txt)使用，也可以按[手动安装指南](../distribution/installer/手动安装指南.txt)生成侧栏后自行复制。两份 DLL、生成表、编译日志及安装器中间文件位于 `build/beta-27561992/player-0.2.0/`。构建不启动游戏，不向游戏安装目录写入插件。
 
-- `--test` 会解压刚生成的 ZIP，在临时目录中运行真正的安装器和卸载器。测试使用复制的 EXE，并为只读资源包创建硬链接，跨盘时改为复制。检查错误版本、损坏的安装包、文件冲突、重复安装、卸载中途失败回滚、卸载后文件清单、共享加载器及个人设置保留。测试还会独立复算离线网页内嵌的侧栏差分，核对手动安装和安装器的文件清单及哈希。此测试不涵盖游戏内实际加载或图形交互。
+- `--test` 先运行玩家版繁育和家具合成家园测试，再解压刚生成的 ZIP，在临时目录中运行真正的安装器和卸载器。测试使用复制的 EXE，并为只读资源包创建硬链接，跨盘时改为复制。检查错误版本、损坏的安装包、文件冲突、重复安装、卸载中途失败回滚、卸载后文件清单、共享加载器及个人设置保留。测试还会独立复算离线网页内嵌的侧栏差分，核对手动安装和安装器的文件清单及哈希。此测试不涵盖游戏内实际加载或图形交互。
 - 省略 `--test` 可只编译并打包。已有同名 ZIP 时用 `--output ".\releases\local-2.zip"` 指定新文件，避免覆盖已有包。
 - 首次成功获取依赖后，加 `--offline` 复用本机 `build/dependencies/`。仍需已装好的 Python 环境和这两个原版文件。缓存缺损时停止，重新获取前先移走损坏项。
 - 使用普通用户可写的工作目录，保持 Python 断言开启。编译和缓存需要额外空间，建议预留数 GB。升级游戏后若哈希不匹配，请使用受支持的版本，勿跳过校验。
@@ -67,9 +69,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -m tests.furniture_sim
 ~~~
 
-首次构建取回[固定的 HiGHS 源码](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4)。后续可加 `--offline` 使用本地检出。求解器静态链接，运行原生规划无需 Python 或 SciPy。保留输出目录下的 `HiGHS-notices.txt`。开发构建和独立测试需要此依赖。
+首次构建取回[固定的 HiGHS 源码](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4)。后续可加 `--offline` 使用本地检出。求解器静态链接，运行原生规划无需 Python 或 SciPy。保留输出目录下的 `HiGHS-notices.txt`。玩家包、开发构建和独立测试均需要此依赖。
 
-单独构建输出 `build/puref/puref.dll`。预览构建把同一个原生对象链接进 `RoomCatList.dll`，并在预览目录输出独立测试用 `puref.dll`。测试仅加载独立库。游戏中的布置按钮仍调用旧版执行流程。不要将独立测试库安装到游戏。
+单独构建输出 `build/puref/puref.dll`。预览构建把同一个原生对象链接进 `RoomCatList.dll`，并在预览目录输出独立测试用 `puref.dll`。测试仅加载独立库。v0.2.0 玩家版和实际分房开发版会调用原生规划器。只读预览沿用旧执行流程。不要将独立测试库安装到游戏。
 
 ## Windows x64 兼容性
 
@@ -77,10 +79,12 @@ v0.1.12 起插件、ImGui 和编译器运行库的编译及链接均显式使用
 
 ~~~powershell
 .\.venv\Scripts\python.exe -B -m tests.cpu
-.\.venv\Scripts\python.exe -B -m tools.check_cpu releases/AIMewKit-v0.1.12.zip
+.\.venv\Scripts\python.exe -B -m tools.check_cpu releases/AIMewKit-v0.2.0.zip
 ~~~
 
-若同时在 `releases` 保留官方 v0.1.11 ZIP，可运行 `python -B -m tests.upgrade_cpu`。设置 `AIMEWKIT_GAME` 指向所需游戏目录。该测试在同盘临时目录验证两份旧 DLL 均被拦截、第二份被占用时回滚、升级、备份及卸载。
+### 从旧玩家包升级的回归测试
+
+将官方 v0.1.11、v0.1.12 两份原始 ZIP 和新构建的玩家包放在 `releases/`，设置 `AIMEWKIT_GAME` 指向游戏目录，完全退出游戏后运行 `python -B -X utf8 -m tests.upgrade_cpu`。测试先核对旧包摘要，再在临时目录检查升级、重复安装、旧插件备份、卸载和设置保留。测试目录和游戏资源需位于同一卷。
 
 ## 源码检查
 

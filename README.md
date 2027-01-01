@@ -2,17 +2,23 @@
 
 《喵喵的结合》（Mewgenics）的非官方家园 Mod。先锁定想留下的猫，再让助手安排繁育房、摆放家具、挑选出征队伍。是否送走活猫，默认由你逐只确认。
 
-**玩家版 v0.1.12**　·　Windows 64 位　·　Steam 构建 **27561992**
+**v0.2.0 发布候选**　·　Windows 64 位　·　Steam 构建 **27561992**
 
-**[下载玩家安装包](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.12/AIMewKit-v0.1.12.zip)**　·　[发布说明与校验文件](https://github.com/ZenderV/AIMewKit/releases/tag/v0.1.12)　·　[玩家手册](docs/PLAYER.md)　·　[从源码构建](docs/BUILD.md)
+[已发布的玩家版](https://github.com/ZenderV/AIMewKit/releases/latest) · [更新说明](docs/CHANGELOG.md) · [玩家手册](docs/PLAYER.md) · [从源码构建](docs/BUILD.md)
+
+本分支用于准备 v0.2.0。下载时以 Release 页的版本和同包说明为准。下文介绍 v0.2.0。
+
+## 这一版可以怎样养猫
+
+1. **开荒养全 7**。照常点击「一键布置」。有了合格全 7 配对记录、至少四间房、总容量至少 36 后，助手自动接管多变异繁育。
+2. **指定变异**。打开猫舍设置，在「繁育目标」选择家中已经出现的变异。十个部位可逐项添加、替换或取消。选满后仍能继续探索，也能关闭探索，保留现有组合。
+3. **按需出征**。满配提示表示推荐队伍已达目标。想出发时再点击「选猫出征」，也可以留家过夜。助手不会自动发队。
 
 ## 安装与卸载
 
-v0.1.12 修复了旧包在部分 CPU 上启动闪退的问题。官方 v0.1.11 用户可直接升级。手动升级请同时更新猫舍与补粮两份 DLL，详见手动安装指南。
-
 先备份存档，正常启动一次游戏后完全退出。在 Steam 库中右键游戏，选择 **管理 → 浏览本地文件**，找到含有 `Mewgenics.exe` 和 `resources.gpak` 的目录。其他游戏构建尚未验证。
 
-1. 从 Release 的 **Assets** 下载 `AIMewKit-v0.1.12.zip`。GitHub 的 **Source code** 和 **Code → Download ZIP** 只包含源码。
+1. 从对应 Release 的 **Assets** 下载 `AIMewKit-v0.2.0.zip`。GitHub 的 **Source code** 和 **Code → Download ZIP** 只包含源码。
 2. 将整个 ZIP 解压到游戏目录外，保留 `files` 目录。Windows 需要安装简体中文字体。若已有其他加载器，请先备份，遇到同名文件冲突时停止安装。
 3. 选择下列一种方式安装，然后从 Steam 启动游戏。
 
@@ -26,16 +32,10 @@ v0.1.12 修复了旧包在部分 CPU 上启动闪退的问题。官方 v0.1.11 �
 <details>
 <summary>校验下载的 ZIP</summary>
 
-在下载目录打开 PowerShell，运行以下命令。
+在下载目录打开 PowerShell，用下面的命令计算 ZIP 的 SHA-256，逐字比对同一 Release 的 `.zip.sha256` 文件。版本和文件名应一致。
 
 ~~~powershell
-Get-FileHash -LiteralPath '.\AIMewKit-v0.1.12.zip' -Algorithm SHA256
-~~~
-
-v0.1.12 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AIMewKit/releases/download/v0.1.12/AIMewKit-v0.1.12.zip.sha256) 一致。
-
-~~~text
-4c6501526e8d26a239f41a8432704f7cbd46c618d1d3baf167c42911f810d4fd
+Get-FileHash -LiteralPath '.\AIMewKit-v0.2.0.zip' -Algorithm SHA256
 ~~~
 
 </details>
@@ -57,13 +57,9 @@ v0.1.12 玩家包的 SHA-256 应与 [校验文件](https://github.com/ZenderV/AI
 
 「最低留猫」按点击时在家的活猫数量判断。例如下限为 12、当前有 12 只猫，仍可以选择 4 只入箱。想保住具体的猫，请使用锁定。更多例子见[玩家手册](docs/PLAYER.md)。
 
-## 当前版本
+## 版本与实现
 
-| 版本 | 用途 |
-| --- | --- |
-| **v0.1.12** | 玩家版。安装、升级和卸载说明均对应此版本 |
-| **0.2.0-dev.5** | [实际分房开发版](docs/BUILD.md#实际分房开发版)保留 1.2.1 开荒，接入 [pureX 2.0](docs/PUREX2.md) 多变异留种、探索家具与满配提示。显示操作进度和[最近一次结果](docs/ALGORITHMS.md#dev35-工作流与操作提示)。会移动猫咪和家具，仅供隔离测试 |
-| **0.2.0-dev.3.1** | [开发预览](docs/BUILD.md#开发预览)按存档记录育种阶段，可选全 7 或全 7 加双头进行只读对照。游戏内操作仍由 v0.1.12 执行 |
+v0.2.0 的玩家包使用 [pureX 2.0](docs/PUREX2.md) 和原生 pureF。开发者可单独编译[只读预览](docs/BUILD.md#开发预览)和[实际分房开发版](docs/BUILD.md#实际分房开发版)。开发 DLL 不随玩家包分发。
 
 ## 模拟器与算法
 
@@ -99,7 +95,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -B -X utf8 -m tools.build --game "D:\Games\Mewgenics" --test
 ~~~
 
-首次构建自动获取固定版本的依赖，只读取本机的 `Mewgenics.exe` 和 `resources.gpak`。输出 `releases/AIMewKit-v0.1.12.zip`。`--test` 会在临时目录执行安装与卸载，不启动游戏。详见[完整构建、离线重建与开发预览](docs/BUILD.md)。
+首次构建自动获取固定版本的依赖，只读取本机的 `Mewgenics.exe` 和 `resources.gpak`。输出 `releases/AIMewKit-v0.2.0.zip`。`--test` 会在临时目录执行安装与卸载，不启动游戏。详见[完整构建、离线重建与开发预览](docs/BUILD.md)。
 
 ## 问题反馈
 
@@ -115,6 +111,6 @@ AIMewKit 的原创代码和文档采用 [MIT](LICENSE) 许可。感谢以下项�
 | [MewUI API](https://github.com/Pseudonym-Tim/mewgenics-ui-api) | [Pseudonym_Tim](licenses/MewUI-API.txt) |
 | [Mewjector](https://github.com/githubuser508/mewjector) | [Mewjector Contributors](licenses/Mewjector.txt) |
 | [Dear ImGui](https://github.com/ocornut/imgui) | [Omar Cornut](licenses/Dear-ImGui.txt) |
-| [HiGHS](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4) | 仅开发构建使用。构建时随 DLL 生成 `HiGHS-notices.txt` |
+| [HiGHS](https://github.com/ERGO-Code/HiGHS/tree/222cce79a2bca866dbfbcd91b55da11336ae88f4) | 静态链接到猫舍插件，许可声明见包内的 `HiGHS-notices.txt` |
 
 Mewgenics 的名称、游戏程序、原始素材和游戏提取内容归各自权利人所有，不在本项目 MIT 授权范围内。

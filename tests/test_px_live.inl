@@ -23,7 +23,8 @@ struct PlayerClick {
     Id inspectId=0,liveWait=0;
     LivePlan live;
     LiveStatus liveStatus=LiveStatus::Waiting;
-    std::string proof,prompt;
+    std::string proof,prompt,giveWarning;
+    std::set<Id> declined;
     bool current(const RoomSnapshot& s)const{return s.valid&&!s.suspended;}
     bool inspecting(Id id)const{return id==inspectId;}
     void resetPrompt(){approved=waiting=false;}
@@ -103,7 +104,7 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
         for(const auto& [id,v]:direct.cats)CHECK(v.target==result.cats.at(id).target);
         if(trait==2)CHECK(result.pureKeep.count(2));
         frozen.pin();
-        for(Id id:result.pureKeep)CHECK(!frozen.mayRelease(id,result,cfg,s.game_day));
+        for(Id id:result.pureKeep)CHECK(!frozen.mayRelease(id,result,cfg));
         ++compared;
     }
     std::cout<<"A/B/C: "<<compared<<" direct pureX comparisons matched\n";
@@ -164,17 +165,59 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     mkLastRooms.boxKey=dispatchKey(g_snapshot,g,world);
     std::cout<<"D: live batches, recheck, changed conditions and completed moves OK\n";
     auto& pinned=clickRun.live;
-    auto protectedIds=pinned.protectedThisClick;
-    pinned.afterDelivery();CHECK(!pinned.pinned&&pinned.protectedThisClick==protectedIds);
-    CHECK(!pinned.mayRelease(1,today,cfg,s.game_day));
+    pinned.afterDelivery();CHECK(!pinned.pinned&&pinned.fixed.pureKeep.empty());
+    CHECK(!pinned.mayRelease(1,today,cfg));
     // Put the host under food pressure to exercise actual surplus candidates.
-    pinned={};clickRun.placed=false;world.food=4;mkLiveUpdate();CHECK(clickRun.liveStatus==LiveStatus::Ready);
+    clickRun.placed=false;world.food=4;mkLiveUpdate();CHECK(clickRun.liveStatus==LiveStatus::Ready);
     pinned.pin();
     auto surplus=mewkit_surplus::candidates(g_snapshot,g,world,cfg,today,{});
     CHECK(!surplus.empty());
     for(auto id:surplus)CHECK(!today.pureKeep.count(id));
     auto id=surplus.front();
-    CHECK(pinned.mayRelease(id,today,cfg,s.game_day));
+    const auto& cat=*findCat(g_snapshot,id);
+    CHECK(pinned.mayRelease(id,today,cfg));
+    // Same-day arrivals and former room bonuses do not bypass the current plan.
+    CHECK(locked.pureKeep.count(id));
+    auto released=[&](const Profiles& genes,const World& site){
+        auto ids=mewkit_surplus::candidates(g_snapshot,genes,site,cfg,today,{});
+        return std::find(ids.begin(),ids.end(),id)!=ids.end();
+    };
+    auto gain=world;
+    auto& cap=gain.rooms.at(cat.location_key);
+    cap.count=3;cap.sum.comfort=8;cap.sum.health=13;
+    gain.aura.at(id).comfort=2;
+    CHECK(released(g,gain));
+    gain.aura.at(id).comfort=9;CHECK(!released(g,gain));
+    gain.aura.at(id).comfort=0;gain.aura.at(id).health=15;CHECK(!released(g,gain));
+    auto arrival=g;
+    auto& entrant=arrival.at(id);
+    entrant.classifyFounder(1,true);
+    CHECK(released(arrival,world)&&playerReleaseWarning(cat,entrant).empty());
+    auto named=cat;named.name="Bigfoot";
+    CHECK(playerReleaseWarning(named,entrant)=="特殊来猫");
+    CHECK(!branch_policy::fixedResident(named,entrant,world,cfg));
+    entrant.appearance={1,1,44,1,1,1009};
+    CHECK(playerReleaseWarning(cat,entrant)=="特殊来猫"&&released(arrival,world));
+    entrant.worn={"fixture"};CHECK(!released(arrival,world));
+    entrant.worn.clear();
+    for(int type=0;type<3;++type){
+        entrant=g.at(id);
+        if(type==0)entrant.classifyFounder(1,false);
+        if(type==1)entrant.keys.insert("D/EternalYouth");
+        if(type==2)entrant.banned=true;
+        CHECK(released(arrival,world));
+        profiles.at(id)=entrant;
+        const char* labels[]={"特殊来猫","永久幼猫","禁育"};
+        for(int npc:{0,8}){
+            CHECK(!mkGiveConsent(id,entrant.seed,npc)&&clickRun.waiting);
+            CHECK(clickRun.giveWarning.find(labels[type])!=std::string::npos);
+            clickRun.resetPrompt();
+        }
+        preferences.confirmGive=false;
+        CHECK(mkGiveConsent(id,entrant.seed,0)&&!clickRun.giveWarning.empty());
+        preferences.confirmGive=true;
+    }
+    profiles.at(id)=g.at(id);
     CHECK(mkPlayerCanGive(g_snapshot,id,g.at(id).seed));
     CHECK(!mkPlayerCanGive(g_snapshot,id,g.at(id).seed+1));
     for(Id held:today.pureKeep)CHECK(!mkPlayerCanGive(g_snapshot,held,g.at(held).seed));
@@ -182,13 +225,22 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     CHECK(!mkPlayerCanGive(g_snapshot,id,profiles.at(id).seed));
     profiles.at(id).seed--;
     auto invalid=today;invalid.pureKeep.insert(id);
-    CHECK(!pinned.mayRelease(id,invalid,cfg,s.game_day));
+    CHECK(!pinned.mayRelease(id,invalid,cfg));
     auto low=cfg;low.minRoster=today.housed;
-    CHECK(!pinned.mayRelease(id,today,low,s.game_day));
-    rules=cfg;rules.locked.insert(id);CHECK(!pinned.mayRelease(id,today,rules,s.game_day));
-    rules=cfg;rules.admitDay=s.game_day;rules.admitId=id;
-    CHECK(!pinned.mayRelease(id,today,rules,s.game_day));
+    CHECK(!pinned.mayRelease(id,today,low));
+    rules=cfg;rules.locked.insert(id);CHECK(!pinned.mayRelease(id,today,rules));
+    CHECK(surplus.size()>=2);
+    for(auto candidate:surplus){
+        auto seed=g.at(candidate).seed;
+        CHECK(mkPlayerCanGive(g_snapshot,candidate,seed));
+        clickRun.declined.insert(candidate);
+        CHECK(!mkPlayerCanGive(g_snapshot,candidate,seed));
+        CHECK(!mkGiveConsent(candidate,seed,0)&&!clickRun.waiting);
+        CHECK(!mkGiveConsent(candidate,seed,8)&&!clickRun.waiting);
+    }
+    clickRun.declined.clear();
     CHECK(!mkGiveConsent(id,g.at(id).seed,0)&&clickRun.waiting);
+    CHECK(clickRun.giveWarning.empty());
     clickRun.approved=true;world.tasks[0].points++;
     CHECK(!mkGiveConsent(id,g.at(id).seed,0)&&controller.paused);
     clickRun.resetPrompt();preferences.confirmGive=false;
@@ -207,7 +259,7 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     CHECK(pinned.update(nextStudy,reduced,g,site,cfg,1,false,false,result)==LiveStatus::Ready);
     CHECK(result.housed==today.housed-1&&!result.cats.count(id));
     pinned.pin();
-    for(Id old:today.pureKeep)CHECK(!pinned.mayRelease(old,result,cfg,s.game_day));
+    for(Id kept:result.pureKeep)CHECK(!pinned.mayRelease(kept,result,cfg));
     std::cout<<"E: surplus protection, recipient change and single-use discard confirmation OK\n";
     preferences=cfg;world=w;world.rooms=locked.projected;
     clickRun={};clickRun.mode=PlayerClick::Box;
@@ -223,7 +275,7 @@ void run(RoomSnapshot s,Profiles g,World w,Options cfg){
     CHECK(!offer.playerExact&&offer.team.empty());
     cfg.allowBorrow=true;offer=loanBase;
     dispatch(s,g,limited,PlayerGoal(loanStudy,cfg),offer,post);
-    CHECK(offer.playerExact&&offer.borrowed.size()==1&&playerConsent(offer,cfg));
+    CHECK(offer.playerExact&&offer.borrowed.size()==1&&playerConsent(offer,cfg,w));
     preferences=cfg;profiles=g;world=limited;g_snapshot=s;mkStudy=loanStudy;mkLastRooms={};
     clickRun={};clickRun.mode=PlayerClick::Box;mkLiveUpdate();
     CHECK(today.playerExact&&today.borrowed==offer.team);

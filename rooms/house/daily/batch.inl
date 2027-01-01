@@ -6,7 +6,7 @@ bool mkBuild(MKBatch kind,mewkit::Roster& r,const roomcats::RoomSnapshot&s,const
         if(a.purePreview)wanted=preferences.pureParty;
         if(a.playerExact){
             if(clickRun.mode!=PlayerClick::Box||!clickRun.current(s)||w.defense()||
-               (mewkit::playerConsent(a,preferences)&&!clickRun.approved))return false;
+               (mewkit::playerConsent(a,preferences,w)&&!clickRun.approved))return false;
         }else
 #endif
         {
@@ -90,7 +90,7 @@ bool mkBegin(bool automatic=false,bool recover=false,bool handover=false){
 #ifdef MK_PLAYER
         if(proposal==MKBatch::Team&&clickRun.mode==PlayerClick::Box){
             if(!clickRun.current(g_snapshot)||!today.playerExact||
-               clickRun.waiting||clickRun.approved!=mewkit::playerConsent(today,preferences)||
+               clickRun.waiting||clickRun.approved!=mewkit::playerConsent(today,preferences,world)||
                (clickRun.approved&&clickRun.proof!=mkFingerprint()))return false;
         }
 #endif
@@ -192,14 +192,10 @@ void mkFinish(){
         mk.message=controller.note+"。"+mk.message;
     }else{
         if(executing==MKBatch::Admit){
-#ifdef MK_PLAYER
-            // Normally persisted at each native acknowledgement. Keep this
-            // merge idempotent if the final observation arrived in one tick.
-            for(const auto& step:mk.history)preferences.rememberArrival(mk.day,step.id);
-#else
+#ifndef MK_PLAYER
             preferences.admitId=mk.history.front().id;
-#endif
             controller.admitDay=mk.day;
+#endif
         }else if(executing==MKBatch::Rooms){
             controller.roomDay=mk.day;controller.loadedRooms=-1;
             preferences.plannedRooms=mewkit::houseLevel(world);

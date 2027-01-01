@@ -57,15 +57,13 @@ def host_fixture(overlay, work):
     control = host("control.inl")
     cycle = host("cycle.inl")
     batch = host("batch.inl")
-    panel = (root/"rooms/ui/panel.inl").read_text("utf8")
-    arrival = panel[panel.index("        const auto& t=mk.history.back();"):panel.index("        mkJournal.add(mk.day,\"移动 #")]
     click = control[control.index("mewkit::workflow::Recent mkRecent;"):control.index("bool mkKeepLiveHouse")]
     ready = cycle[cycle.index("bool mkPlayerReady"):cycle.index("#endif\nvoid mkCycle")]
     body = cycle[cycle.index("#ifdef MK_PLAYER\n    if(clickRun.starting"):cycle.index("#else\n    if(ctl.rooms&&ctl.roomDay")]
     setup = batch[batch.index("    expected=std::move(sources);"):batch.index('    Log("MK_BEGIN ')]
     finish = batch[batch.index("#ifdef MK_PLAYER\n    if(ok&&clickRun.mode==PlayerClick::Arrange&&executing==MKBatch::Admit)"):batch.index("}\nstd::string mkFingerprint(){")]
     build = batch[:batch.index('#include "player_arrival.inl"')]
-    for name, source in {"arrival":arrival, "click": "#ifdef MK_PX_LIVE\n"+click, "ready":ready, "cycle":body+"#endif\n",
+    for name, source in {"click": "#ifdef MK_PX_LIVE\n"+click, "ready":ready, "cycle":body+"#endif\n",
                          "batch":build, "setup":setup, "finish":finish}.items():
         (work/f"fixture_{name}.inl").write_text(source, encoding="utf8")
 

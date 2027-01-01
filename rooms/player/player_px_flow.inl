@@ -69,6 +69,7 @@ void mkLiveUpdate(){
         // household. Changed cats, locks, settings or day require a fresh plan.
         if(box&&!mkStudy.record.history.active&&!run.live.pinned&&mkLastRooms.pinned&&
            px::validInputs(mkStudy,s,profiles,world,menu)&&
+           world.food>=mkLastRooms.fixed.housed&&
            mkLastRooms.identity==px::householdKey(mkStudy,s,profiles,world,preferences)&&
            mkLastRooms.boxKey==boxKey&&mkLastRooms.located(s,true)){
             run.live=mkLastRooms;

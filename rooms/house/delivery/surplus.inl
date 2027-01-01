@@ -201,6 +201,10 @@ inline std::vector<Id> candidates(const RoomSnapshot& s,const Profiles& g,const 
            !w.aura.count(c.id)||!w.rooms.count(c.location_key)||!index.emplace(c.id,&c).second)return {};
         auto& v=g.at(c.id);
         if(!v.complete||v.dead||!v.seed||v.seed==UINT64_MAX)return {};
+#ifdef MK_PX_LIVE
+        // The live planner and the final offer share one departure check.
+        if(branch_policy::fixedResident(c,v,w,cfg))keep.insert(c.id);
+#else
 #ifdef MK_BETA_PURE
         if(a.pure){
             if(branch_policy::fixedResident(c,v,w,cfg)||(cfg.admitted(s.game_day,c.id)))
@@ -218,6 +222,7 @@ inline std::vector<Id> candidates(const RoomSnapshot& s,const Profiles& g,const 
            cap.sum.evolution==w.rooms.at(c.location_key).sum.evolution)cap.sum.evolution=0;
 #endif
         if(cap.count&&(!compatible(cap,true)||cap.net()<w.rooms.at(c.location_key).net()))keep.insert(c.id);
+#endif
         living.push_back(&c);best=std::max(best,genetic7(c));
     }
     if(int(living.size())!=a.housed)return {};
@@ -512,7 +517,11 @@ inline int destination(const std::vector<roomcats::NpcChoice>& menu,const World&
 bool mkGiveConsent(MKId id,MKId seed,int npc){
     if(clickRun.mode!=PlayerClick::Arrange||!clickRun.cleaned||!clickRun.current(g_snapshot)||
        !seed||npc<0||(npc>=6&&npc!=8)||today.housed<=preferences.minRoster||
-       preferences.locked.count(id)||preferences.admitted(g_snapshot.game_day,id))return false;
+       preferences.locked.count(id)||clickRun.declined.count(id))return false;
+    const auto* cat=mewkit::findCat(g_snapshot,id);
+    if(!cat||!profiles.count(id))return false;
+    auto warning=mewkit::playerReleaseWarning(*cat,profiles.at(id));
+    clickRun.giveWarning=warning.empty()?"":mkName(id)+" · "+warning;
     const bool discard=npc==8;
     if(!discard&&!preferences.confirmGive&&!clickRun.approved&&!clickRun.waiting)return true;
     auto key=mkFingerprint()+"/give="+std::to_string(id)+","+std::to_string(seed)+","+std::to_string(npc);
@@ -542,7 +551,7 @@ bool mkGiveConsent(MKId id,MKId seed,int npc){
 // the game day, scene, cat id, seed, living state and recipient before handoff.
 bool mkPlayerCanGive(const roomcats::RoomSnapshot& s,MKId id,MKId seed){
 #ifdef MK_PX_LIVE
-    if(clickRun.liveStatus!=MKLiveStatus::Ready||!clickRun.live.mayRelease(id,today,preferences,s.game_day)||
+    if(clickRun.liveStatus!=MKLiveStatus::Ready||!clickRun.live.mayRelease(id,today,preferences)||
        !mewkit::px::validInputs(mkStudy,s,profiles,world,mewkit::clean::menuGeneration.load())||
        clickRun.live.identity!=mewkit::px::householdKey(mkStudy,s,profiles,world,preferences)||
        !clickRun.live.located(s,clickRun.placed))return false;
@@ -550,7 +559,7 @@ bool mkPlayerCanGive(const roomcats::RoomSnapshot& s,MKId id,MKId seed){
     if(!clickRun.current(s)||clickRun.mode!=PlayerClick::Arrange||!clickRun.cleaned||
        !clickRun.guestsDone||!mkPrefsValid||mkDate.paused()||!seed||seed!=MKDelivery::identity(id)||
        !mewkit::findCat(s,id)||profiles.at(id).dead||preferences.locked.count(id)||
-       preferences.admitted(s.game_day,id)||today.housed<=preferences.minRoster||
+       clickRun.declined.count(id)||today.housed<=preferences.minRoster||
        (mkLiveOnly()&&playerHouse.failed))return false;
 #ifndef MK_PANEL_TEST
     auto data=roomcats::FindCachedCatData(reinterpret_cast<UINT_PTR>(GetModuleHandleW(nullptr)),id);
@@ -581,7 +590,7 @@ bool mkSurplus(ULONGLONG now){
     auto goal=mewkit::px::PlayerGoal(mkStudy,preferences);
     auto ids=mewkit_surplus::candidates(s,profiles,world,goal.cfg,today,goal.goals);
     ids.erase(std::remove_if(ids.begin(),ids.end(),[&](auto id){
-        return !clickRun.live.mayRelease(id,today,preferences,s.game_day);
+        return !clickRun.live.mayRelease(id,today,preferences);
     }),ids.end());
 #else
     auto ids=mewkit_surplus::candidates(s,profiles,world,preferences,today,watch.goals);
@@ -592,7 +601,7 @@ bool mkSurplus(ULONGLONG now){
         auto menu=roomcats::CatNpcChoices(s,id);
         int npc=mewkit_surplus::destination(menu,world,preferences);
 #ifdef MK_PLAYER
-        if(preferences.locked.count(id)||preferences.admitted(s.game_day,id))continue;
+        if(preferences.locked.count(id)||clickRun.declined.count(id))continue;
 #endif
         if(npc<0)continue;
         int options=0;

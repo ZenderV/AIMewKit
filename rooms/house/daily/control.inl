@@ -74,17 +74,18 @@ struct PlayerClick {
     using Choices=std::array<int,7>;
     Choices requested{};
     Choices choices()const{
-        return {preferences.minRoster,preferences.pureExtra,preferences.pureParty,
-                preferences.allowBorrow,preferences.autoLockRetired,preferences.furnish,preferences.confirmGive};
+        return {preferences.minRoster,preferences.pureExtra,mode==Box?preferences.pureParty:0,
+                mode==Box&&preferences.allowBorrow,preferences.autoLockRetired,
+                mode==Arrange&&preferences.furnish,mode==Arrange&&preferences.confirmGive};
     }
     MKId db=0,scene=0,generation=0;
     int day=-1;
     unsigned menu=0;
-    std::string slot,result,proof,prompt;
+    std::string slot,result,proof,prompt,giveWarning;
     bool starting=false,waiting=false,approved=false,cleaning=false,cleaned=false,placed=false,skipSurplus=false;
     bool guestsDone=false,furnished=false,checkFurniture=false;
     size_t joined=0,unplaced=0;
-    std::set<MKId> moved,skipped;
+    std::set<MKId> moved,skipped,declined;
     bool omitDecor=false,retriedDecor=false;
     std::string decorKey;
     mewkit::decor::Search search;

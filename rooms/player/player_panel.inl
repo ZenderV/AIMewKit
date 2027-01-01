@@ -27,7 +27,7 @@ bool playerDead(MKId id){
 const roomcats::Cat* playerMovable(MKId id){
     if(playerDead(id))return nullptr;
     if(auto c=mewkit::actor(g_snapshot,id))return c;
-    return mkDate.paused()?nullptr:mewkit::visitor(g_snapshot,id);
+    return mewkit::visitor(g_snapshot,id);
 }
 void playerMove(const roomcats::CatLocation& dst){
     auto& p=playerPanel;
@@ -119,7 +119,7 @@ void playerSettings(float em){
     ImGui::TextColored({.16f,.32f,.29f,1},"一键布置");
     toggle("自动摆家具",preferences.furnish,"按房间用途摆放、移动或收起已有家具。");
     toggle("投送前逐只确认",preferences.confirmGive,preferences.confirmGive?
-        "超过留猫下限才会投送。每只活猫都要你同意。":"直接送给 NPC，无法撤销。丢弃活猫仍需确认。");
+        "超过留猫下限才会投送。每只活猫都要你同意。":"直接投送，含新猫和特殊猫。丢弃活猫仍需确认。");
     if(preferences.confirmGive)ImGui::TextWrapped("送出后无法撤销。没有 NPC 接收时，丢弃活猫也要单独确认。");
     ImGui::EndDisabled();
     ImGui::Spacing();ImGui::TextWrapped("一键布置先清便、处理遗体，再接新猫、摆家具、处理富余猫，最后调房。遗体不逐只询问。");
@@ -231,8 +231,7 @@ void playerRooms(float em,bool busy){
                     for(auto& t:d.bad)ImGui::Text("- %s",t.name.c_str());
                     for(auto& t:d.diseases)ImGui::Text("疾病   %s",t.name.c_str());
                 }
-                if(!movable&&!busy)ImGui::TextUnformatted(mkDate.paused()&&c.location_key.empty()?
-                    "请先采用当前日期，再接纳新猫。":"当前无法移动这只猫");
+                if(!movable&&!busy)ImGui::TextUnformatted("当前无法移动这只猫");
                 ImGui::EndTooltip();
             }
             ImGui::SameLine();
@@ -319,9 +318,9 @@ void DrawMK(){
     if(catButton("一键布置",7*em,true)){p.leave();playerPanelArrange();}
     playerHit("arrange");ImGui::EndDisabled();
     if(!preferences.confirmGive&&mkPrefsValid&&!mkDate.paused())
-        ImGui::TextColored({.61f,.17f,.09f,1},"一键布置会直接送走富余活猫，包括幼猫。请先锁定想留下的猫。");
+        ImGui::TextColored({.61f,.17f,.09f,1},"一键布置会直接投送富余猫，包括新猫、特殊来猫和永久幼猫。请先锁定想留下的猫。");
     if(mkDate.paused()){
-        ImGui::TextWrapped("当前第 %d 天，上次记录第 %d 天。请先采用当前日期，再接纳新猫或使用自动操作。",s.game_day,mkDate.latest);
+        ImGui::TextWrapped("当前第 %d 天，上次记录第 %d 天。请先采用当前日期，再使用自动操作。",s.game_day,mkDate.latest);
         if(!watchError.empty())ImGui::TextWrapped("%s",watchError.c_str());
         ImGui::BeginDisabled(!mkPrefsValid||busy);
         if(MKButton("采用当前日期"))ImGui::OpenPopup("确认回档");

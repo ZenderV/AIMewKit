@@ -182,21 +182,8 @@ struct Options {
     bool autoAdmit=false,newBlood=false,autoBatch=false,complement=false;
     int admitDay=-1;
     Id admitId=0;
-#ifdef MK_PLAYER
-    std::set<Id> otherArrivals;
-    void rememberArrival(int day,Id id){
-        if(!id||day<0)return;
-        if(admitDay!=day){otherArrivals.clear();admitDay=day;admitId=0;}
-        if(!admitId)admitId=id;
-        else if(id!=admitId)otherArrivals.insert(id);
-    }
-#endif
     bool admitted(int day,Id id)const{
-        if(day!=admitDay||!id)return false;
-#ifdef MK_PLAYER
-        if(otherArrivals.count(id))return true;
-#endif
-        return admitId==id;
+        return day==admitDay&&id&&admitId==id;
     }
 };
 // Match the game's unlock sequence. A pending reward or an incomplete

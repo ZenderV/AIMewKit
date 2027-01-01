@@ -12,14 +12,22 @@ inline bool ordinaryFounder(const Cat& c,const Genes& v){
 // Hard protections consume seats before optional reserves. An idle team
 // preview and unrequested skill gains do not reserve a pure seat.
 inline bool fixedResident(const Cat& c,const Genes& v,const World& w,const Options& cfg){
-    if(!c.parents.valid||!v.gearKnown||!v.worn.empty()||v.banned||v.has("D/EternalYouth")||
+    if(!c.parents.valid||!v.gearKnown||!v.worn.empty())return true;
+#ifndef MK_PX_LIVE
+    if(v.banned||v.has("D/EternalYouth")||
        (!c.parents.ids[0]&&!c.parents.ids[1]&&!ordinaryFounder(c,v)))return true;
+#endif
     auto at=w.rooms.find(c.location_key);auto aura=w.aura.find(c.id);
     if(at==w.rooms.end()||aura==w.aura.end()||cfg.locked.count(c.id))return true;
     auto after=at->second;after.adjust(aura->second,-1);
+#ifdef MK_PX_LIVE
+    // Project the actual departure, without assuming later room moves.
+    return !safeAfter(at->second,after,false);
+#else
     if(cfg.labParts&&after.sum.evolution>0&&after.sum.evolution<=10&&
        after.sum.evolution==at->second.sum.evolution)after.sum.evolution=0;
     return after.count&&(!compatible(after,true)||after.net()<at->second.net());
+#endif
 }
 struct Seats {
     int total=0,branches=0,extra=0;

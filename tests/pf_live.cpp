@@ -260,7 +260,7 @@ void integratedHouse(){
     CHECK(plan.update(h,s,g,w,cfg,3,true,false,a)==px::LiveStatus::Ready&&!a.shifts);
     CHECK(px::plannedPairs(a)==pairs);
     auto it=std::find_if(s.cats.begin(),s.cats.end(),[&](const Cat& c){
-        return plan.mayRelease(c.id,a,cfg,s.game_day);
+        return plan.mayRelease(c.id,a,cfg);
     });
     CHECK(it!=s.cats.end());
     Id gone=it->id;

@@ -139,6 +139,12 @@ void mkCycle(bool open){
 #ifdef MK_PX_LIVE
         clickRun.live.afterDelivery();mkLastRooms={};
         if(!clickRun.mode)return;
+        if(!clickRun.giveWarning.empty()){
+            auto& note=clickRun.flow.deliveryNote;
+            if(!note.empty())note+="\n";
+            note+=(wasDiscard?"已丢弃 · ":"已投送 · ")+clickRun.giveWarning;
+            clickRun.giveWarning.clear();
+        }
         clickRun.flow.progress(GetTickCount64());
         clickRun.flow.stage=MKStage::Breed;
 #endif
@@ -308,7 +314,7 @@ void mkCycle(bool open){
         if(!today.playerExact||int(today.team.size())!=count){
             done(mkAfter.issue.empty()?"无法核对可入箱名单，请检查家园状态":mkAfter.issue);return;
         }
-        if(mewkit::playerConsent(today,preferences)&&!clickRun.approved){
+        if(mewkit::playerConsent(today,preferences,world)&&!clickRun.approved){
             clickRun.waiting=true;clickRun.proof=key;
             clickRun.prompt="在家 "+std::to_string(today.housed)+" 只";
             if(today.housed<preferences.minRoster)clickRun.prompt+="，低于下限 "+std::to_string(preferences.minRoster)+" 只";
@@ -328,7 +334,8 @@ void mkCycle(bool open){
         if(mkDeliveryBlocked&&!clickRun.skipSurplus){
             clickRun.resetPrompt();
             clickRun.skipSurplus=true;
-            clickRun.flow.deliveryNote="投送回执待核对，本轮不再投送或丢弃。"+mkDeliveryStatus;
+            if(!clickRun.flow.deliveryNote.empty())clickRun.flow.deliveryNote+="\n";
+            clickRun.flow.deliveryNote+="投送回执待核对，本轮不再投送或丢弃。"+mkDeliveryStatus;
         }
 #endif
         if(clickRun.approved){

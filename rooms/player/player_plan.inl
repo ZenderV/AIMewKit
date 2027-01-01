@@ -1,7 +1,15 @@
+inline std::string playerReleaseWarning(const Cat& c,const Genes& v){
+    std::string note;
+    if(c.parents.valid&&!c.parents.ids[0]&&!c.parents.ids[1]&&!branch_policy::ordinaryFounder(c,v))note="特殊来猫";
+    if(v.has("D/EternalYouth"))note+=note.empty()?"永久幼猫":"、永久幼猫";
+    if(v.banned)note+=note.empty()?"禁育":"、禁育";
+    return note;
+}
+
 // The roster floor is measured BEFORE departure. It is never subtracted
 // from the native pool, and never changes the player's requested party size.
-inline bool playerConsent(const Today& a,const Options& cfg){
-    return a.housed<cfg.minRoster||!a.borrowed.empty()||a.playerRisk;
+inline bool playerConsent(const Today& a,const Options& cfg,const World& w){
+    return w.food<a.housed||a.housed<cfg.minRoster||!a.borrowed.empty()||a.playerRisk;
 }
 inline void playerOffer(const RoomSnapshot& s,const Profiles& genes,const World& w,const Options& cfg,
                         const std::set<std::string>& goals,Today& a,BoxForecast& post){

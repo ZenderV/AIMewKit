@@ -27,6 +27,13 @@ struct PlayerGoal {
     }
     Decision decide(const RoomSnapshot& s,const Profiles& genes,World w,bool box=true)const{
         prepare(w);
+        // A player can go out to get food. Only the box preview budgets for
+        // all current residents. Arrangement and risk checks use actual food.
+        if(box){
+            int residents=0;
+            for(const auto& c:s.cats)if(home(c.location_key))++residents;
+            w.food=std::max(w.food,residents);
+        }
         auto options=cfg;
         const auto& sel=history.targets;
         if(combined()){
@@ -90,7 +97,7 @@ inline std::string householdKey(const PlayerStudy& study,const RoomSnapshot& s,c
         k<<" R"<<name<<' '<<loc->component<<' '<<loc->generation;
     }
     for(const auto& c:s.cats){
-        k<<" C"<<c.id<<' '<<c.generation<<' '<<c.component<<' '<<cfg.admitted(s.game_day,c.id);
+        k<<" C"<<c.id<<' '<<c.generation<<' '<<c.component;
         if(!genes.count(c.id))continue;
         const auto& g=genes.at(c.id);
         k<<' '<<g.seed<<' '<<c.details.revision<<' '<<g.dead<<' '<<g.retired<<' '<<g.banned
@@ -109,12 +116,8 @@ struct LivePlan {
     std::string identity,boxKey;
     bool pinned=false;
     int storageFood=-1; // Allow the next refill after placing a food cabinet, once.
-    std::set<Id> protectedThisClick;
 
-    void afterDelivery(){
-        // A verified departure changes the roster. Never consume a list of gifts.
-        fixed={};origins.clear();identity.clear();boxKey.clear();pinned=false;storageFood=-1;
-    }
+    void afterDelivery(){*this={};}
     bool located(const RoomSnapshot& s,bool placed)const{
         if(origins.size()!=s.cats.size())return false;
         for(const auto& c:s.cats){
@@ -192,16 +195,10 @@ struct LivePlan {
         out=std::move(current);
         return LiveStatus::Ready;
     }
-    void pin(){
-        pinned=true;
-        protectedThisClick.insert(fixed.pureKeep.begin(),fixed.pureKeep.end());
-        for(const auto& [room,ids]:plannedPairs(fixed))
-            protectedThisClick.insert(ids.begin(),ids.end());
-    }
-    bool mayRelease(Id id,const Today& plan,const Options& cfg,int day)const{
+    void pin(){pinned=true;}
+    bool mayRelease(Id id,const Today& plan,const Options& cfg)const{
         return pinned&&id&&plan.pure&&plan.complete&&plan.housed>cfg.minRoster&&
-            !cfg.locked.count(id)&&!cfg.admitted(day,id)&&!protectedThisClick.count(id)&&
-            !plan.pureKeep.count(id)&&!plan.essential.count(id)&&plan.cats.count(id)&&
+            !cfg.locked.count(id)&&!plan.pureKeep.count(id)&&!plan.essential.count(id)&&plan.cats.count(id)&&
             plan.pureKeep==fixed.pureKeep&&plannedPairs(plan)==plannedPairs(fixed);
     }
     std::string proof()const{

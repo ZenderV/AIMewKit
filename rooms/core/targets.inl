@@ -93,11 +93,10 @@ void mkWriteConfig(std::ostream& out,const mewkit::Options& cfg,const std::set<s
         for(auto [id,seed]:cfg.outgoing)out<<' '<<id<<' '<<seed;
         out<<'\n';
     }
+#ifndef MK_PLAYER
     out<<"@visitorDay "<<cfg.admitDay<<"\n";
-#ifdef MK_PLAYER
-    for(auto id:cfg.otherArrivals)out<<"@visitorId "<<id<<"\n";
-#endif
     if(cfg.admitId)out<<"@visitorId "<<cfg.admitId<<"\n";
+#endif
     if(cfg.autoAdmit)out<<"@admit\n";
     if(cfg.autoAdmit&&cfg.autoBatch)out<<"@batchVisitors\n";
     if(cfg.autoAdmit&&cfg.newBlood)out<<"@newblood\n";
@@ -236,9 +235,6 @@ bool mkReadConfig(std::istream& in,mewkit::Options& cfg,std::set<std::string>& g
         }
         else if(line.rfind("@visitorId ",0)==0){
             std::istringstream stream(line.substr(11));std::string extra;
-#ifdef MK_PLAYER
-            if(cfg.admitId)cfg.otherArrivals.insert(cfg.admitId);
-#endif
             if(!(stream>>cfg.admitId)||!cfg.admitId||(stream>>extra))ok=false;
         }
         else if(line.rfind("@visitorDay ",0)==0){
@@ -281,6 +277,10 @@ bool mkReadConfig(std::istream& in,mewkit::Options& cfg,std::set<std::string>& g
     if((cfg.autoRemains||cfg.autoCull)&&!cfg.autoRooms)ok=false;
     if((cfg.autoCull||cfg.rush)&&(!days||!end))ok=false;
     if((cfg.newBlood||cfg.autoBatch||cfg.complement)&&!cfg.autoAdmit)ok=false;
+#ifdef MK_PLAYER
+    // Accept older settings without carrying their one-day exemption forward.
+    cfg.admitId=0;cfg.admitDay=-1;
+#endif
     if(!ok)cfg.complement=cfg.autoRemains=cfg.rush=cfg.autoCull=false;
     if(!ok){cfg.uses.clear();cfg.decorSource=mewkit::DecorSource::All;
         cfg.outgoing.clear();cfg.mateSkill.clear();cfg.recoverMoves=false;cfg.resetSkillPolicy();}
@@ -295,9 +295,6 @@ void mkDisableActions(){
         preferences.autoBatch=preferences.autoAdmit=preferences.autoRooms=preferences.autoTeam=false;
     preferences.admitDay=preferences.roomDay=preferences.teamDay=-1;
     preferences.admitId=0;preferences.outgoing.clear();
-#ifdef MK_PLAYER
-    preferences.otherArrivals.clear();
-#endif
 }
 void mkCheckDate(int day){
     mkDate.observe(day);

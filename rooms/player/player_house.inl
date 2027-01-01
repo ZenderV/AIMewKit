@@ -2,7 +2,7 @@
 // These records never supply a campaign id, a receipt or permission to donate.
 struct PlayerHouse {
     using Tag=std::pair<MKId,MKId>;
-    struct Mark {bool locked=false;int arrived=-1;bool current=false,retiredUnlocked=false;};
+    struct Mark {bool locked=false,current=false,retiredUnlocked=false;};
     std::map<Tag,Mark> cats;
     std::filesystem::path path;
     bool loaded=false,failed=false,matched=false,pending=false;
@@ -29,9 +29,9 @@ struct PlayerHouse {
            (magic=="HOUSE3"&&!(in>>autoLockRetired))||!(in>>count)||
            minimum<0||minimum>64||party<1||party>4||extra<0||extra>4||count>65536)return;
         for(size_t k=0;k<count;++k){
-            Tag t;Mark m;
-            if(!(in>>t.first>>t.second>>m.locked>>m.arrived>>m.current)||(magic!="HOUSE1"&&(!(in>>m.retiredUnlocked)||(m.retiredUnlocked&&m.locked)))||!t.first||!t.second||
-               t.second==UINT64_MAX||m.arrived< -1||!cats.emplace(t,m).second)return;
+            Tag t;Mark m;int legacyDay;
+            if(!(in>>t.first>>t.second>>m.locked>>legacyDay>>m.current)||(magic!="HOUSE1"&&(!(in>>m.retiredUnlocked)||(m.retiredUnlocked&&m.locked)))||!t.first||!t.second||
+               t.second==UINT64_MAX||legacyDay< -1||!cats.emplace(t,m).second)return;
         }
         if(!(in>>magic)||magic!="END")return;
         failed=false;
@@ -82,10 +82,6 @@ struct PlayerHouse {
                 changed|=preferences.locked.insert(c.id).second;
                 changed|=preferences.retiredUnlocked.erase(it->first)!=0;
             }
-            if(it->second.arrived==s.game_day&&!preferences.admitted(s.game_day,c.id)){
-                preferences.rememberArrival(s.game_day,c.id);
-                changed=true;
-            }
         }
         return changed&&!mkLiveOnly();
     }
@@ -100,7 +96,7 @@ struct PlayerHouse {
                 for(auto& entry:cats)entry.second.current=false;
                 found=true;
             }
-            cats[t]={bool(preferences.locked.count(c.id)),preferences.admitted(s.game_day,c.id)?s.game_day:-1,true,
+            cats[t]={bool(preferences.locked.count(c.id)),true,
                      !preferences.locked.count(c.id)&&bool(preferences.retiredUnlocked.count(t))};
         }
         if(!found)return;
@@ -111,7 +107,7 @@ struct PlayerHouse {
         auto temp=path;temp+=".tmp";
         std::ofstream out(temp,std::ios::trunc);
         out<<"HOUSE3 "<<pending<<" "<<minimum<<" "<<party<<" "<<extra<<" "<<borrow<<" "<<furnish<<" "<<autoLockRetired<<" "<<cats.size()<<"\n";
-        for(auto& [t,m]:cats)out<<t.first<<" "<<t.second<<" "<<m.locked<<" "<<m.arrived<<" "<<m.current<<" "<<m.retiredUnlocked<<"\n";
+        for(auto& [t,m]:cats)out<<t.first<<" "<<t.second<<" "<<m.locked<<" -1 "<<m.current<<" "<<m.retiredUnlocked<<"\n";
         out<<"END\n";out.close();
         failed=!out||!mewkit::storage::replaceClosed(temp,path);
     }

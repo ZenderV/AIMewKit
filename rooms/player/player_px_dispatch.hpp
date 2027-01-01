@@ -122,8 +122,8 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
         // Keep the existing no-pair exception. Its own nomination is never
         // allowed to bypass the remaining-household protections.
         a.team=chooseOuting(s,g,w,cfg,goal.goals).team;
-    }else if(!a.pure||!a.purePreview||!a.safe||!a.pair.a||w.food<int(a.pureKeep.size()))
-        return refuse("当前繁育方案无法安全出征，请检查分房和口粮。");
+    }else if(!a.pure||!a.purePreview||!a.safe||!a.pair.a)
+        return refuse("当前繁育方案无法安全出征，请检查分房。");
 
     std::set<Id> parents,away;
     std::vector<Id> loans;
@@ -163,7 +163,7 @@ inline void dispatch(const RoomSnapshot& s,const Profiles& g,const World& w,
         }
         for(auto id:loans){
             if(!canDepart(s,g,w,cfg,a,id)||!guard.rows.count(id)||a.essential.count(id)||
-               cfg.admitted(s.game_day,id)||branch_policy::fixedResident(*findCat(s,id),g.at(id),w,cfg)||
+               branch_policy::fixedResident(*findCat(s,id),g.at(id),w,cfg)||
                std::find(a.homeSupport.begin(),a.homeSupport.end(),id)!=a.homeSupport.end())continue;
             const auto& row=guard.rows.at(id);
             if(row.carrier&&(!a.partBackups||px_crew::blocked(row,a.pureStable,goal.inherited,

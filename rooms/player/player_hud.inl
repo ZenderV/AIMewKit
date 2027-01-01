@@ -47,8 +47,8 @@ void playerStart(PlayerClick::Mode mode){
     clickRun.generation=s.generation;
     clickRun.menu=mewkit::clean::menuGeneration.load();
     if(profileDb==s.cat_database&&profileMenu==clickRun.menu)clickRun.slot=slotName;
-    clickRun.requested=clickRun.choices();
-    clickRun.mode=mode;clickRun.starting=true;clickRun.expires=GetTickCount64()+6000;
+    clickRun.mode=mode;clickRun.requested=clickRun.choices();
+    clickRun.starting=true;clickRun.expires=GetTickCount64()+6000;
     mkPlayerReady(false);
 }
 void playerPanelArrange(){
@@ -109,7 +109,7 @@ void playerHud(){
     }else{
         ImGui::BeginDisabled(busy);
         if(button("一键布置",108))playerStart(PlayerClick::Arrange);
-        hint("先清便、处理遗体、接纳新猫和摆家具，再处理富余猫，最后调房。\n富余猫可能包括幼猫。送出无法撤销，请先锁定想留下的猫。");
+        hint("先清便、处理遗体、接纳新猫和摆家具，再处理富余猫，最后调房。\n富余猫可能包括新猫、特殊来猫和永久幼猫。送出无法撤销，请先锁定想留下的猫。");
         ImGui::SameLine();
         if(button("分房 / 锁猫",118)){playerPanel.leave();g_open=true;}
         hint("手动分房、锁猫和设置");
@@ -117,7 +117,7 @@ void playerHud(){
     }
 #ifdef MK_PX_LIVE
     if(!busy&&mkPrefsValid&&!preferences.confirmGive)
-        ImGui::TextColored({1.f,.77f,.48f,1},"布置时直接投送富余活猫");
+        ImGui::TextColored({1.f,.77f,.48f,1},"直接投送，含新猫和特殊猫");
     if(!busy&&mkStudy.matches(s,slotName,profileMenu)&&mkAvailability.full&&
        mkAvailability.party==preferences.pureParty&&GetTickCount64()<=mkAvailability.next+1000)
         ImGui::TextColored({.65f,.95f,.74f,1},mkStudy.record.history.active?
@@ -131,15 +131,22 @@ void playerHud(){
         start("##playerConfirm",8.f,give?2.25f:3.9f);
         ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(1,.96f,.84f,1));
         ImGui::PushTextWrapPos(460*scale);
+        if(give&&!clickRun.giveWarning.empty()){
+            ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(1.f,.53f,.28f,1));
+            ImGui::Text("特别提醒 · %s",clickRun.giveWarning.c_str());
+            ImGui::PopStyleColor();
+        }
         ImGui::TextUnformatted(clickRun.prompt.c_str());
         ImGui::PopTextWrapPos();ImGui::PopStyleColor();
-        if(give)ImGui::TextColored({1,.96f,.84f,1},"点否保留这只猫，本轮不再送走其他活猫。");
+#ifdef MK_PX_LIVE
+        if(give)ImGui::TextColored({1,.96f,.84f,1},"点否只跳过这只猫，停止请点上方按钮。");
+#endif
         if(button(discard?"否，保留":give?"否，不投送":"取消",110)){
             Log(discard?"MK_INPUT 拒绝丢弃":give?"MK_INPUT 拒绝投送":"MK_INPUT 取消入箱");
 #ifdef MK_PX_LIVE
             if(give){
-                clickRun.resetPrompt();clickRun.skipSurplus=true;
-                clickRun.flow.deliveryNote="已保留这只猫，本轮不再投送或丢弃。";
+                clickRun.declined.insert(clickRun.inspectId);
+                clickRun.resetPrompt();clickRun.giveWarning.clear();
                 clickRun.flow.progress(GetTickCount64());
                 controller.updated=controller.stableSince=0;g_last_poll=0;
             }else clickRun.end("已取消，未入箱");
@@ -206,6 +213,8 @@ void playerHud(){
             !clickRun.guestsDone?"正在核对今日来猫和可入住房间":
             preferences.furnish&&!clickRun.furnished?"正在规划房间和摆放家具，已调整 "+std::to_string(clickRun.moved.size())+" 件":preferences.confirmGive?"正在布置，投送前会逐只询问":"正在布置，富余猫会永久送给 NPC，请勿结束今天"):clickRun.result;
 #endif
+        if(delivery.pending&&!clickRun.giveWarning.empty())
+            ImGui::TextColored({1.f,.53f,.28f,1},"特别提醒 · %s",clickRun.giveWarning.c_str());
         ImGui::TextUnformatted(message.c_str());ImGui::PopTextWrapPos();ImGui::End();
     }
 }

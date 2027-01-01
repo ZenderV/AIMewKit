@@ -28,7 +28,7 @@ void testDispatch(RoomSnapshot base,Profiles plain,World w,Options cfg){
         if(today.playerExact){
             CHECK(today.team==direct.team);
             Roster batch;batch.observe(s);
-            clickRun.approved=playerConsent(today,cfg);
+            clickRun.approved=playerConsent(today,cfg,w);
             CHECK(mkBuild(MKBatch::Team,batch,s,w,today));
             CHECK(int(batch.plans.size())==n);
             for(auto id:direct.team)CHECK(batch.plans.at(id).target==w.box);
@@ -53,7 +53,7 @@ void testDispatch(RoomSnapshot base,Profiles plain,World w,Options cfg){
             for(const auto& [key,pair]:plannedPairs(direct))named.insert(pair.begin(),pair.end());
             for(auto id:today.borrowed)CHECK(named.count(id)&&!(trait>=2&&id==2));
             Roster b;b.observe(s);
-            CHECK(playerConsent(today,preferences)&&!mkBuild(MKBatch::Team,b,s,w,today)&&b.plans.empty());
+            CHECK(playerConsent(today,preferences,w)&&!mkBuild(MKBatch::Team,b,s,w,today)&&b.plans.empty());
             clickRun.approved=true;
             CHECK(mkBuild(MKBatch::Team,b,s,w,today)&&int(b.plans.size())==n);
             ++loans;
@@ -95,7 +95,7 @@ void testDispatchGuards(RoomSnapshot s,Profiles g,World w,Options cfg){
     BoxForecast forecast;
     dispatch(s,g,restricted,loan,two,forecast);
     CHECK(two.playerExact&&two.team.size()==2&&two.team[0]==fighter&&two.team[1]==fixed.pair.a);
-    CHECK(two.borrowed.size()==1&&two.borrowed.front()==fixed.pair.a&&playerConsent(two,ask));
+    CHECK(two.borrowed.size()==1&&two.borrowed.front()==fixed.pair.a&&playerConsent(two,ask,w));
     CHECK(forecast.safe&&forecast.added==2&&forecast.residents==6);
     auto blocked=g;blocked.at(fighter).retired=true;deny(s,blocked,w,cfg);
     blocked=g;blocked.at(fighter).injuries=1;deny(s,blocked,w,cfg);
@@ -109,7 +109,18 @@ void testDispatchGuards(RoomSnapshot s,Profiles g,World w,Options cfg){
     auto floor=cfg;floor.minRoster=fixed.housed+1;
     auto trial=fixed;BoxForecast post;
     dispatch(s,g,w,PlayerGoal(h,floor),trial,post);
-    CHECK(trial.playerExact&&playerConsent(trial,floor));
+    CHECK(trial.playerExact&&playerConsent(trial,floor,w));
+    for(int food:{0,1,fixed.housed-1}){
+        auto shortage=w;shortage.food=food;
+        PlayerGoal goal(h,cfg);
+        auto boxPlan=goal.decide(s,g,shortage,true).plan;
+        dispatch(s,g,shortage,goal,boxPlan,post);
+        CHECK(boxPlan.playerExact&&boxPlan.team==fixed.team&&playerConsent(boxPlan,cfg,shortage));
+        CHECK(shortage.food==food);
+        auto homePlan=goal.decide(s,g,shortage,false).plan;
+        auto expected=cfg;expected.autoAdmit=false;
+        CHECK(homePlan.pureKeep==calculate(s,g,shortage,expected,{},h.record.progress()).plan.pureKeep);
+    }
     auto again=[&](){
         mkStudy=h;preferences=cfg;profiles=g;world=w;g_snapshot=s;
         clickRun={};clickRun.mode=PlayerClick::Box;mkLastRooms={};mkLiveUpdate();

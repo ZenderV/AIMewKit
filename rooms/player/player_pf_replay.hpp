@@ -110,8 +110,10 @@ inline bool safeAfter(const Rows& before,const Rows& after,const RoomSnapshot& s
         if(!old.room.empty())next.rooms.at("room:"+old.room).sum.add(p.stats(),-1);
         if(!p.room.empty())next.rooms.at(p.room).sum.add(p.stats());
     }
-    for(auto& [key,room]:next.rooms)if(room.sum.evolution>0&&room.tenRoom==0)
-        room.tenRoom=-1; // check a proposed exploration placement before it is committed
+    for(auto& [key,room]:next.rooms){
+        if(room.sum.health<std::min(0.,double(w.rooms.at(key).sum.health)))return false;
+        if(room.sum.evolution>0&&room.tenRoom==0)room.tenRoom=-1;
+    }
     decor::Layout layout;auto projected=locked.fixed;
     return layout.load(next,placed)&&locked.project(s,next,projected);
 }

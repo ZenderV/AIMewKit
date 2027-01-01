@@ -17,9 +17,47 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     history.targets.slot = slot;
     history.targets.goals = {{2, 759}};
     f::Job job;
-    job.items = {item(1, "set_monster_chair"), item(2, "set_monster_chair"), item(3, "special_evolutionidol")};
+    job.items = {item(1, "set_monster_chair"), item(2, "special_evolutionidol"), item(3, "special_fightidol")};
     job.items[0].flags = 2;
     click(s, g, w, a, job, study, slot);
+    f::Job sample;
+    sample.items = {item(5, "set_sewer_sink")};
+    auto labPlan = [&] {
+        a.projected = w.rooms;
+        auto d = pf::demand(s, g, w, a, study, sample, {});
+        auto result = pf::placeOne(d, sample, w);
+        px::LivePlan locked;
+        locked.fixed = a;
+        if (!result.steps.empty()) CHECK(pf::safeAfter(pf::index(sample), result.finalRows, s, w, locked));
+        return result;
+    };
+    w.rooms.at(lab).sum.health = 5;
+    CHECK(labPlan().steps.size() == 1);
+    w.rooms.at(lab).sum.health = 0;
+    CHECK(labPlan().steps.empty());
+    sample.items.push_back(item(6, "special_healthidol"));
+    auto pair = labPlan();
+    CHECK(pair.steps.size() == 2 && pair.steps.front().id == 6 && pair.steps.back().id == 5);
+    CHECK(!pf::ordinaryEvolution(sample.items[1]) && pf::ordinaryEvolution(sample.items[0]));
+    auto combined = sample;
+    combined.items[0].id = 2;
+    auto other = study;
+    auto secondSlot = "steamcampaign01-" + std::string(16, 'b');
+    other.record.history.targets.slot = secondSlot;
+    auto house = w;
+    house.slot = secondSlot;
+    click(s, g, house, a, combined, other, secondSlot);
+    sample.items[1].flags = 2;
+    CHECK(labPlan().steps.empty());
+    sample.items.clear();
+    for (auto key : {"special_healthidol", "special_comfortidol", "special_stimulationidol", "special_appealidol",
+                     "special_suppressoridol", "special_fightidol", "special_foodbox", "special_evolutionidol"})
+        sample.items.push_back(item(10 + sample.items.size(), key));
+    auto parsed = puref::parse(pf::packet(s, g, w, a, sample, "stable", {}).c_str());
+    CHECK(std::count_if(parsed.catalog.begin(), parsed.catalog.end(), [](auto& i) { return i.mobile(); }) == 4);
+    for (auto& i : parsed.catalog)
+        CHECK(i.mobile() == (*std::max_element(i.value.begin(), i.value.end()) == 5 && i.name != "special_suppressoridol"));
+    CHECK(!pf::ordinaryEvolution(sample.items[4]) && !pf::ordinaryEvolution(sample.items[5]));
     auto demand = pf::demand(s, g, w, a, study, job, {});
     auto home = puref::parse(demand.input.c_str());
     CHECK(home.carriers == 1 && home.rooms.front().transfer && home.rooms.front().sole);

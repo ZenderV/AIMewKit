@@ -73,7 +73,8 @@
                 work.accepted();run.retriedDecor=false;
                 if(work.labPlan){
                     const auto id=prev.items[prev.index].id;
-                    if(work.plan.mode=="explore")work.lab.owned.rows[id]=actual.at(id);
+                    if(work.plan.mode=="explore"&&pf::ordinaryEvolution(actual.at(id)))
+                        work.lab.owned.rows[id]=actual.at(id);
                     else work.lab.owned.rows.erase(id);
                     work.lab.save(labPath);
                 }

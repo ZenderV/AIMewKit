@@ -195,6 +195,11 @@ void blockedRoom(){
     CHECK(roomPlaces(room,false)==0);
     CHECK(pf::blocker(idol,world,mkStudy.record.history));
     CHECK(!pf::blocker(couch,world,mkStudy.record.history));
+    auto suppressed=world;
+    auto blocker=idol;
+    blocker.key="special_suppressoridol";
+    suppressed.rooms.at("room:Floor1_Large").sum.add(decor::catalog().at(blocker.key).value);
+    CHECK(pf::blocker(blocker,suppressed,mkStudy.record.history));
     auto rare=idol;rare.flags=2;
     CHECK(!pf::blocker(rare,world,mkStudy.record.history));
     auto stock=idol;stock.room.clear();

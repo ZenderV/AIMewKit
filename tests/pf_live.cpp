@@ -115,6 +115,7 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
     };
     if(mkStudy.record.history.active){
         auto& h=mkStudy.record.history;
+        const bool compensate=std::any_of(scan.items.begin(),scan.items.end(),[](auto& i){return i.key=="special_healthidol";});
         auto arrange=[&](int delta){
             run={};run.live.pinned=true;run.live.fixed=today;run.flow.begin(false,now);
             int moves=0;
@@ -126,7 +127,8 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
                 if(!run.checkFurniture)continue;
                 auto& request=f::job;
                 auto& piece=scan.items.at(request.index);
-                CHECK(request.items[request.index].id==piece.id&&piece.id==2);
+                CHECK(request.items[request.index].id==piece.id);
+                CHECK(piece.id==2||(compensate&&piece.key=="special_healthidol"&&delta>0&&moves==0));
                 CHECK(request.room.empty()==(delta<0));
                 auto key="room:"+(delta>0?request.room:piece.room);
                 auto& room=world.rooms.at(key);
@@ -141,10 +143,12 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
             CHECK(run.furnished);
             return moves;
         };
-        CHECK(arrange(1)==1);
+        CHECK(arrange(1)==(compensate?2:1));
+        CHECK(run.pf.lab.owned.rows.size()==1&&run.pf.lab.owned.rows.count(2));
         CHECK(arrange(1)==0);
         h.explore=false;++h.targets.generation;
         CHECK(arrange(-1)==1);
+        CHECK(run.pf.lab.owned.rows.empty());
         CHECK(arrange(-1)==0);
         h.explore=true;++h.targets.generation;
         CHECK(arrange(1)==1);

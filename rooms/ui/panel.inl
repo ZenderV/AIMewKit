@@ -103,6 +103,16 @@ void MKObserve(){
         }
 #endif
         const auto& t=mk.history.back();
+#ifdef MK_PLAYER
+        // The native move succeeded even if the next cat or the final room audit fails.
+        if(executing==MKBatch::Admit&&t.source.empty()&&mk.same(g_snapshot)&&
+           profileDb==mk.database&&profileMenu==mewkit::clean::menuGeneration&&
+           controller.slot==slotName&&controller.owner==profileDb&&mkPrefsValid&&!mkDate.paused()){
+            preferences.rememberArrival(mk.day,t.id);
+            controller.admitDay=mk.day;
+            MKSave();
+        }
+#endif
         mkJournal.add(mk.day,"移动 #"+std::to_string(t.id)+"   "+mkDest(t.source)+" → "+mkDest(t.target));
         Log("MK_MOVE "+std::to_string(mk.day)+" "+std::to_string(t.id)+" "+t.source+" "+t.target);
     }

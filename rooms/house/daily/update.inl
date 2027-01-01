@@ -112,11 +112,12 @@ void mkUpdate(bool npc){
         if(!dir.empty()&&!slotName.empty()&&world.slot==slotName&&!delivery.pending&&g_snapshot.game_day>=0){
             auto records=mewkit::ledger::readDay(dir,slotName,g_snapshot.game_day);
             auto entry=records.last();
-            mkDeliveryBlocked=records.blocked(g_snapshot,world);
-            mkDeliveryStatus=entry.describe(g_snapshot,world);
-            if(records.entries.size()>1)
+            const auto* blocked=records.blocking(g_snapshot,world);
+            mkDeliveryBlocked=blocked!=nullptr;
+            mkDeliveryStatus=(blocked?*blocked:entry).describe(g_snapshot,world);
+            if(!blocked&&records.entries.size()>1)
                 mkDeliveryStatus="今日共 "+std::to_string(records.entries.size())+" 笔，最近一笔   "+mkDeliveryStatus;
-            if(mkDeliveryBlocked)mkDeliveryStatus+="  有回执待核对，已暂停自动投送。";
+            if(blocked)mkDeliveryStatus+="  请核对猫咪名单和任务进度，勿重复投送。";
             if(g_snapshot.game_day>0&&!entry.locked())
                 mkYesterdayStatus=mewkit::ledger::read(dir,slotName,g_snapshot.game_day-1)
                     .describe(g_snapshot,world,true);

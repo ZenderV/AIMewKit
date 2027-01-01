@@ -20,13 +20,15 @@ bool mkPlayerReady(bool open){
     r.slot=slotName;
 #ifdef MK_PX_LIVE
     if(!mewkit::same_day::valid(slotName)||mkDate.slot!=slotName)
-        return wait("正在同步当前家园","家园数据未同步，未执行本次操作");
+        return wait("正在核对存档","未能确认当前存档，请等家园加载完成并检查设置后重试");
 #endif
     if(mkDate.failed)return stop("无法读写日期记录，请检查 mods/RoomCatList 的写入权限");
     if(mkDate.paused())return stop("当前第 "+std::to_string(s.game_day)+" 天，早于上次记录的第 "+
         std::to_string(mkDate.latest)+" 天。继续此进度请点分房，再点采用当前日期");
     if(!mkPrefsValid||mkOriginCard.preparing)
         return stop(watchError.empty()?"无法读取锁猫名单，请检查玩家设置文件":watchError);
+    if(r.requested!=r.choices())
+        return stop("存档设置已更新，本次未执行。请核对投送确认、家具和出征设置后重新点击");
     if(watchError=="保存失败，仅本次生效")MKSave();
     if(!watchError.empty())return stop(watchError);
     if(controller.slot!=slotName||controller.owner!=profileDb||controller.generation!=profileMenu)
@@ -240,7 +242,13 @@ void mkCycle(bool open){
 #else
         if(clickRun.mode&&now+110000<clickRun.expires) return;
 #endif
-        if(clickRun.mode)ctl.pause("房间、守家或猫咪资料不完整，请稍后重试");
+        if(clickRun.mode){
+            const char* missing=!watchError.empty()?"设置或锁猫记录":
+                world.slot!=slotName||profileDb!=s.cat_database||s.game_day<0?"当前存档和日期":
+                !world.effects?"房间效果":!world.defenseKnown?"守家状态":
+                !world.resources?"口粮等资源":"猫咪名单和资料";
+            ctl.pause(std::string("未能核实")+missing+"，请完成对话并等待家园加载后重试");
+        }
 #endif
         return;
     }
@@ -314,6 +322,15 @@ void mkCycle(bool open){
         }
         work=MKBatch::Team;
     }else if(clickRun.mode==PlayerClick::Arrange){
+#ifdef MK_PX_LIVE
+        // An old unresolved receipt forbids further releases, not verified room moves.
+        // In-flight native actions have already returned above.
+        if(mkDeliveryBlocked&&!clickRun.skipSurplus){
+            clickRun.resetPrompt();
+            clickRun.skipSurplus=true;
+            clickRun.flow.deliveryNote="投送回执待核对，本轮不再投送或丢弃。"+mkDeliveryStatus;
+        }
+#endif
         if(clickRun.approved){
             if(today.pure&&mkSurplus(now))return;
             done("投送条件已变，未投送");return;
@@ -354,6 +371,9 @@ void mkCycle(bool open){
         // Every departure invalidates the plan. Move residents only after
         // the final offer, still checking each individual receipt.
         if(!clickRun.placed&&!clickRun.skipSurplus&&today.pure&&mkSurplus(now))return;
+        if(clickRun.skipSurplus&&!today.safe){
+            done("未调房，当前住户无法按计划安全安置，请先核对人数和房间");return;
+        }
 #else
         if(mkArrangeFurniture(now))return;
 #endif

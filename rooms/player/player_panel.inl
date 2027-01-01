@@ -68,10 +68,8 @@ void playerTransferDone(){
     p.manual=false;
     bool admitted=false;
     for(auto& step:mk.history)if(step.source.empty()){
-        if(preferences.admitDay!=mk.day){
-            preferences.otherArrivals.clear();preferences.admitDay=controller.admitDay=mk.day;
-            preferences.admitId=step.id;
-        }else if(preferences.admitId!=step.id)preferences.otherArrivals.insert(step.id);
+        preferences.rememberArrival(mk.day,step.id);
+        controller.admitDay=mk.day;
         admitted=true;
     }
     if(admitted&&mkPrefsValid&&!mkDate.paused()&&profileDb==mk.database)MKSave();
@@ -119,7 +117,7 @@ void playerSettings(float em){
 #endif
     ImGui::BeginDisabled(!mkPrefsValid||mkDate.paused()||mk.running);
     ImGui::TextColored({.16f,.32f,.29f,1},"留猫与出征");
-    count("最低留猫",preferences.minRoster,0,64,"达到下限就能出征。低于下限时会先询问，0 表示关闭下限。");
+    count("最低留猫",preferences.minRoster,0,64,"按入箱前数量判断。低于下限会先询问，0 表示关闭下限。");
     count("出征数量",preferences.pureParty,1,4,"只负责把猫放入出征箱，出发由你决定。");
     count("额外留猫",preferences.pureExtra,0,4,"在育种所需的猫之外，再保留几只候选猫。");
     toggle("归队猫自动上锁",preferences.autoLockRetired,"默认开启，保护已退休的猫。关闭不会解锁已锁的猫，手动解锁的选择会保留。");
@@ -307,7 +305,12 @@ void DrawMK(){
     if(catButton("设置",5*em,p.settings)){p.settings=true;p.picks.clear();p.notice.clear();}
     playerHit("settings");ImGui::SameLine();ImGui::AlignTextToFramePadding();
     ImGui::Text("   第 %d 天",s.game_day);
-    if(end>35*em){ImGui::SameLine();ImGui::TextDisabled("   已锁 %zu 只",preferences.locked.size());}
+    if(end>35*em){
+        const auto locks=std::count_if(s.cats.begin(),s.cats.end(),[](const auto& c){
+            return c.active&&!c.record_only&&preferences.locked.count(c.id)&&!playerDead(c.id);
+        });
+        ImGui::SameLine();ImGui::TextDisabled("   已锁 %d 只",int(locks));
+    }
     ImGui::SameLine(end-7*em);ImGui::BeginDisabled(busy||mkDate.paused());
     if(catButton("一键布置",7*em,true)){p.leave();playerPanelArrange();}
     playerHit("arrange");ImGui::EndDisabled();
@@ -316,7 +319,7 @@ void DrawMK(){
         ImGui::BeginDisabled(!mkPrefsValid||busy);
         if(MKButton("采用当前日期"))ImGui::OpenPopup("确认回档");
         if(mkConfirmModal("确认回档")){
-            ImGui::TextWrapped("继续当前日期将保留锁猫名单，并停止旧进度的自动操作。");
+            ImGui::TextWrapped("保留锁猫名单并停止旧进度的自动操作。采用后请到设置查看繁育记录，若仍超前，可按当前进度重建。");
             if(MKButton("取消"))ImGui::CloseCurrentPopup();
             ImGui::SameLine();
             if(MKButton("确认采用并关闭托管")){mkAdoptDate(s);ImGui::CloseCurrentPopup();}

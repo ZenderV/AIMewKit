@@ -83,10 +83,8 @@ struct PlayerHouse {
                 changed|=preferences.retiredUnlocked.erase(it->first)!=0;
             }
             if(it->second.arrived==s.game_day&&!preferences.admitted(s.game_day,c.id)){
-                if(preferences.admitDay!=s.game_day){
-                    preferences.admitDay=s.game_day;preferences.admitId=c.id;preferences.otherArrivals.clear();
-                }else if(!preferences.admitId)preferences.admitId=c.id;
-                else preferences.otherArrivals.insert(c.id);
+                preferences.rememberArrival(s.game_day,c.id);
+                changed=true;
             }
         }
         return changed&&!mkLiveOnly();

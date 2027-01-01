@@ -121,6 +121,7 @@ std::string summary(const Click& r,const std::string& msg){
     add(r.moved.size(),"调整家具","件");add(f.shifted,"调房","次");
     add(r.given,"投送","只");add(r.discarded,"丢弃活猫","只");add(f.boxed,"已入箱","只");
     if(!counts.empty())text+="\n"+counts;
+    if(!f.deliveryNote.empty())text+="\n"+f.deliveryNote;
     if(f.complete&&f.outing&&!f.quality.empty())text+="\n"+f.quality;
     if(r.unplaced>0&&!f.outing)text+="\n房外仍有 "+std::to_string(r.unplaced)+" 只，请手动核对";
     if(!f.blockers.empty())text+=std::string("\n提醒 · ")+(f.repaired?"已收起影响繁育的":"请核对影响繁育的")+f.blockers;

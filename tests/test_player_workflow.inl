@@ -3,6 +3,7 @@
 #include "cleaning.hpp"
 #include "cat_actions.hpp"
 #include "campaign.hpp"
+#include "ledger.hpp"
 #include "replace_file.hpp"
 namespace roomcats {
 std::vector<NpcChoice> CatNpcChoices(const RoomSnapshot&,std::uint64_t){
@@ -50,8 +51,9 @@ struct {bool preparing=false;} mkOriginCard;
 struct {bool failed=false;int latest=0;std::string slot;bool paused(){return false;}} mkDate;
 struct {std::set<std::string> goals;} watch;
 void Log(const std::string&){}
-bool mkLiveOnly(){return false;}
-void MKSave(){}
+bool mkLiveOnly(){return slotName.empty();}
+int saved=0;
+void MKSave(){++saved;}
 #include "fixture_click.inl"
 enum class MKBatch {None,Team,Admit,Rooms};
 MKBatch executing=MKBatch::None,proposal=MKBatch::None;
@@ -59,6 +61,7 @@ Roster mk;
 std::map<Id,std::string> expected;
 std::map<std::string,Capacity> predicted;
 struct {
+    int admitDay=-1;
     bool rooms=false,team=false,admit=false;
     std::string slot,note,fingerprint;
     Id owner=1;unsigned generation=1;
@@ -89,7 +92,10 @@ bool mkDefenseSwitch(){return false;}
 std::string mkTeam(const std::vector<Id>& ids){return std::to_string(ids.size());}
 std::string mkFingerprint(){return clickRun.live.proof();}
 #include "remains.inl"
-bool mkSurplus(ULONGLONG){return false;}
+bool mkDeliveryBlocked=false;
+std::string mkDeliveryStatus;
+int surplusCalls=0;
+bool mkSurplus(ULONGLONG){++surplusCalls;return false;}
 bool acknowledge=false;
 void mkDeliveryCheck(){if(acknowledge)delivery.pending=false;}
 void mkUpdate(bool){
@@ -152,11 +158,15 @@ void reset(int rooms,int phase){
     }
     mk.observe(s);mkStudy.record.twins=phase==3;observe();
 }
-void start(bool box){
+void enqueue(bool box){
     clickRun={};auto& r=clickRun;
+    r.requested=r.choices();
     r.mode=box?PlayerClick::Box:PlayerClick::Arrange;r.starting=true;
     r.slot=slotName;r.db=profileDb;r.scene=g_snapshot.scene;r.generation=g_snapshot.generation;
     r.menu=profileMenu;r.day=g_snapshot.game_day;r.expires=tickNow+6000;
+}
+void start(bool box){
+    enqueue(box);
     CHECK(mkPlayerReady(false));
 }
 std::string message(){return workflow::status(clickRun,delivery.pending,false,preferences.confirmGive);}
@@ -245,8 +255,88 @@ void lockedRemains(){
     CHECK(preferences.locked.count(1)&&preferences.locked.count(2));
     mkRemains={};
 }
+void arrivalReadback(){
+#include "fixture_arrival.inl"
+}
+void receiptChecks(){
+    reset(4,2);
+    auto& task=world.tasks[2];
+    task={"tink_max_repeating_quick",1,10,true,true,true,false};
+    auto first=ledger::row({100,2},task,false,999);
+    auto complete=first+ledger::row({100,2},task,true,999);
+    auto two=ledger::parseDay(complete+"pending 101 8 discard 0 888\nverified 101 8 discard 0 888\n");
+    CHECK(two.entries.size()==2&&two.blocking(g_snapshot,world)==&two.entries.front());
+    task.points++;
+    CHECK(!two.blocked(g_snapshot,world));
+    g_snapshot.cats.emplace_back().id=100;
+    CHECK(two.blocking(g_snapshot,world)==&two.entries.front());
+    g_snapshot.cats.pop_back();
+    for(const auto& raw:{first,complete+complete,first+"verified"})
+        CHECK(ledger::parseDay(raw).blocked(g_snapshot,world));
+}
+void playerChecks(){
+    receiptChecks();
+    // The first cat is already inside even if the next move never succeeds.
+    reset(4,2);executing=MKBatch::Admit;saved=0;
+    mk.history={{1,"",g_snapshot.cats[0].location_key,0,0}};
+    arrivalReadback();mk.stop("interrupted");
+    CHECK(saved==1&&preferences.admitted(mk.day,1)&&!preferences.admitted(mk.day,2));
+    mk.history.push_back({2,"",g_snapshot.cats[1].location_key,0,0});arrivalReadback();
+    CHECK(saved==2&&preferences.admitted(mk.day,1)&&preferences.admitted(mk.day,2));
+    controller.slot="other";mk.history.push_back({3,"","",0,0});arrivalReadback();
+    CHECK(saved==2&&!preferences.admitted(mk.day,3));
+    preferences.rememberArrival(mk.day+1,4);
+    CHECK(!preferences.admitted(mk.day+1,1)&&!preferences.admitted(mk.day+1,2));
+    executing=MKBatch::None;
+    for(int change=0;change<4;change++){
+        reset(4,2);auto key=slotName;
+        slotName=mkDate.slot=controller.slot=world.slot="";
+        enqueue(change==2);CHECK(!mkPlayerReady(false)&&clickRun.mode);
+        tickNow+=1000;slotName=mkDate.slot=controller.slot=world.slot=key;
+        if(change==1)preferences.confirmGive=false;
+        if(change==2)preferences.pureParty=1;
+        if(change==3)preferences.furnish=false;
+        CHECK(mkPlayerReady(false)==(change==0));
+        CHECK(bool(clickRun.mode)==(change==0));
+        if(change)CHECK(message().find("设置已更新")!=std::string::npos);
+    }
+    for(int i=0;i<2;i++){
+        reset(4,2);
+        if(i){world.boss="boss";world.countdown=0;}
+        else profiles[2].dead=true;
+        start(true);for(int j=0;j<15&&clickRun.mode;j++)tick();
+        CHECK(!clickRun.mode&&message().find(i?"守家":"遗体")!=std::string::npos);
+    }
+    for(int i=0;i<4;i++){
+        reset(4,2);surplusCalls=0;mkDeliveryBlocked=true;mkDeliveryStatus="NPC #3";
+        if(i==1)world.effects=false;
+        if(i==2)world.defenseKnown=false;
+        if(i==3)world.resources=false;
+        start(false);tick();clean::state.completed++;clean::state.once=false;
+        for(int j=0;j<30&&clickRun.mode;j++){tick();if(mk.running)finish();}
+        CHECK(!clickRun.mode&&surplusCalls==0);
+        const char* why[]={"NPC #3","房间效果","守家状态","口粮"};
+        CHECK(message().find(why[i])!=std::string::npos);
+        CHECK(clickRun.flow.complete==(i==0));
+        if(!i)CHECK(clickRun.flow.shifted>0);
+        mkDeliveryBlocked=false;mkDeliveryStatus.clear();
+    }
+    for(int i=0;i<5;i++){
+        reset(4,2);start(false);clickRun.cleaned=clickRun.guestsDone=true;
+        tick();CHECK(clickRun.liveStatus==MKLiveStatus::Ready);clickRun.live.pin();
+        if(i!=1)clickRun.live.storageFood=world.food;
+        world.food+=(i==2?-1:1);
+        if(i==3)preferences.locked.insert(1);
+        if(i==4)clickRun.furnished=true;
+        mkLiveUpdate();
+        CHECK(clickRun.liveStatus==(i?MKLiveStatus::Changed:MKLiveStatus::Ready));
+        if(!i){world.food++;mkLiveUpdate();CHECK(clickRun.liveStatus==MKLiveStatus::Changed);}
+    }
+    std::cout<<"Player checks: interrupted arrivals, queued preferences, dispatch, missing data, receipts and cabinet refill OK\n";
+}
 void run(){
     using namespace workflow;
+    playerChecks();
     returnLocks();
     lockedRemains();
     blockedRoom();

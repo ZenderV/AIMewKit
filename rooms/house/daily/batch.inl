@@ -193,14 +193,14 @@ void mkFinish(){
     }else{
         if(executing==MKBatch::Admit){
 #ifdef MK_PLAYER
-            if(preferences.admitDay!=mk.day)preferences.otherArrivals.clear();
-            else if(preferences.admitId)preferences.otherArrivals.insert(preferences.admitId);
-            for(auto& step:mk.history)preferences.otherArrivals.insert(step.id);
-            preferences.otherArrivals.erase(mk.history.front().id);
+            // Normally persisted at each native acknowledgement. Keep this
+            // merge idempotent if the final observation arrived in one tick.
+            for(const auto& step:mk.history)preferences.rememberArrival(mk.day,step.id);
+#else
+            preferences.admitId=mk.history.front().id;
 #endif
-            controller.admitDay=mk.day;preferences.admitId=mk.history.front().id;
-        }
-        else if(executing==MKBatch::Rooms){
+            controller.admitDay=mk.day;
+        }else if(executing==MKBatch::Rooms){
             controller.roomDay=mk.day;controller.loadedRooms=-1;
             preferences.plannedRooms=mewkit::houseLevel(world);
             if(controller.recordRooms)controller.placed.capture(g_snapshot,world);

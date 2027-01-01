@@ -21,8 +21,10 @@ void mkTargetPicker() {
             qualified += matches == int(goals.size()) && genetic7(c) == 7 && px2::acceptable(v) &&
                          c.details.inbreeding >= 0 && c.details.inbreeding <= .10;
         }
-    ImGui::TextWrapped("%s    有来源 %d / %d    单猫最多命中 %d    合格种猫 %d",
+    ImGui::TextWrapped("%s    有来源 %d / %d    单猫最多命中 %d    符合遗传条件 %d",
                        workflow::target(mkStudy).c_str(), alive, int(goals.size()), peak, qualified);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("符合遗传条件要求完整命中、健康全 7 和近交不超过 10%%，不代表已有配偶。");
+    if (alive < int(goals.size())) ImGui::TextWrapped("缺失部位可改选，暂时没有替代时可选“不指定”，其余目标保留。");
     ImGui::Checkbox("持续探索新变异（满十后继续）", &explore);
     ImGui::TextWrapped("%s", !h.active ? "首次合格配对、至少四房、合计容量 36 后接管。此前先保护选定来源。"
                              : explore ? "一键布置时按期检查进化家具。单侧可供种，成品要求两侧都符合。"
@@ -63,7 +65,17 @@ void mkTargetPicker() {
         }
         ImGui::PopID();
     }
-    if (!goals.empty() && ImGui::Button("清空指定变异")) goals.clear();
+    if (!goals.empty() && ImGui::Button("清空指定变异")) {
+        if (alive < int(goals.size())) ImGui::OpenPopup("清空全部目标");
+        else goals.clear();
+    }
+    if (ImGui::BeginPopupModal("清空全部目标", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("有目标已无来源，清空后要等再次出现才能选回。");
+        if (ImGui::Button("取消")) ImGui::CloseCurrentPopup();
+        ImGui::SameLine();
+        if (ImGui::Button("确认清空")) { goals.clear(); ImGui::CloseCurrentPopup(); }
+        ImGui::EndPopup();
+    }
     if (goals != h.targets.goals || explore != h.explore) {
         if (mkStudy.choose(s, profiles, goals, explore)) {
             mkLastRooms = {};

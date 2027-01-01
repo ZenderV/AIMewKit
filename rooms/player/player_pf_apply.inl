@@ -119,6 +119,8 @@
             return false;
         }
         work.prepare(next,s);
+        if(work.plan.mode=="storage"&&pf::storedBox(next.items.at(next.index)))
+            run.live.storageFood=world.food;
         f::error=0;f::job=std::move(next);run.checkFurniture=true;
         controller.updated=controller.stableSince=0;g_last_poll=0;
         f::phase=f::Queued;

@@ -94,11 +94,27 @@ bool mkLivePaused(ULONGLONG now){
     auto& r=clickRun;
     if(!mkUsesLivePlan())return false;
     if(r.liveStatus==MKLiveStatus::Ready){r.liveWait=0;return false;}
-    if(r.liveStatus==MKLiveStatus::Waiting&&!r.approved&&!r.waiting){
+    std::string reason;
+    if(r.liveStatus==MKLiveStatus::Waiting&&r.mode==PlayerClick::Box){
+        if(world.defense())reason="今天需要守家，不能自动选猫出征";
+        else if(mewkit::returnCount(g_snapshot,world))reason="出征箱已有成员，请先手动清空";
+        else for(const auto& c:g_snapshot.cats){
+            auto it=profiles.find(c.id);
+            if(mewkit::home(c.location_key)&&it!=profiles.end()&&it->second.complete&&it->second.dead){
+                reason="请先点一键布置处理遗体，再选猫出征";break;
+            }
+        }
+    }
+    if(reason.empty()&&r.liveStatus==MKLiveStatus::Waiting&&!r.approved&&!r.waiting){
         if(!r.liveWait)r.liveWait=now;
         if(now-r.liveWait<6000){controller.stableSince=0;return true;}
     }
-    r.end(r.liveStatus==MKLiveStatus::NoPlan?"未找到可用的繁育方案，请检查亲本、房间和住户。":
+    if(reason.empty()&&r.liveStatus==MKLiveStatus::Waiting){
+        if(!world.effects)reason="未能核实房间效果，请完成对话并等待家园加载后重试";
+        else if(!world.defenseKnown)reason="未能核实守家状态，请等待家园加载后重试";
+        else if(!world.resources)reason="未能核实口粮等资源，请等待家园加载后重试";
+    }
+    r.end(!reason.empty()?reason:r.liveStatus==MKLiveStatus::NoPlan?"未找到可用的繁育方案，请检查亲本、房间和住户。":
           r.liveStatus==MKLiveStatus::Unsafe?"房效不足以执行原定分房，已停止，请检查后重新布置。":
           r.liveStatus==MKLiveStatus::Changed?"家园或育种条件已变化，已停止，请重新操作。":
           "无法核实家园或繁育记录，请在设置中检查当前进度。");

@@ -28,7 +28,7 @@ void mkPxSettings(){
         if(ImGui::Button("按当前进度重建繁育记录"))study.restart();
     }else if(status==Observation::Waiting)ImGui::TextWrapped("等待家园资料稳定。");
     else{
-        if(status==Observation::Temporary)ImGui::TextWrapped("存档身份待核实，仅显示当前猫群，不保存记录。");
+        if(status==Observation::Temporary)ImGui::TextWrapped("存档身份待核实。当前仅展示猫群，无法保存繁育进度、执行一键布置或自动选猫。");
         else{
 #ifdef MK_PX_LIVE
             mkTargetPicker();

@@ -71,6 +71,12 @@ struct PlayerClick {
 #endif
     enum Mode {Idle,Arrange,Box};
     Mode mode=Idle;
+    using Choices=std::array<int,7>;
+    Choices requested{};
+    Choices choices()const{
+        return {preferences.minRoster,preferences.pureExtra,preferences.pureParty,
+                preferences.allowBorrow,preferences.autoLockRetired,preferences.furnish,preferences.confirmGive};
+    }
     MKId db=0,scene=0,generation=0;
     int day=-1;
     unsigned menu=0;

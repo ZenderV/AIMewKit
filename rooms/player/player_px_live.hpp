@@ -108,11 +108,12 @@ struct LivePlan {
     std::map<Id,std::string> origins;
     std::string identity,boxKey;
     bool pinned=false;
+    int storageFood=-1; // Allow the next refill after placing a food cabinet, once.
     std::set<Id> protectedThisClick;
 
     void afterDelivery(){
         // A verified departure changes the roster. Never consume a list of gifts.
-        fixed={};origins.clear();identity.clear();boxKey.clear();pinned=false;
+        fixed={};origins.clear();identity.clear();boxKey.clear();pinned=false;storageFood=-1;
     }
     bool located(const RoomSnapshot& s,bool placed)const{
         if(origins.size()!=s.cats.size())return false;
@@ -157,7 +158,16 @@ struct LivePlan {
         if(!validInputs(study,s,genes,w,menu))return LiveStatus::Waiting;
         auto key=householdKey(study,s,genes,w,cfg);
         if(pinned){
-            if(key!=identity||!located(s,placed))return LiveStatus::Changed;
+            if(!located(s,placed))return LiveStatus::Changed;
+            if(key!=identity){
+                if(box||placed||!decorating||storageFood<0||w.food<=storageFood)return LiveStatus::Changed;
+                // The pantry can fill new storage before the native furniture receipt.
+                // Recheck every other field. Inventory and placement still need a receipt.
+                auto before=w;
+                before.food=storageFood;
+                if(householdKey(study,s,genes,before,cfg)!=identity)return LiveStatus::Changed;
+                identity=key;storageFood=-1;
+            }
         }else{
             auto decision=PlayerGoal(study,cfg).decide(s,genes,w,box);
             auto& plan=decision.plan;

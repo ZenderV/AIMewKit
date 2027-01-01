@@ -47,6 +47,7 @@ void playerStart(PlayerClick::Mode mode){
     clickRun.generation=s.generation;
     clickRun.menu=mewkit::clean::menuGeneration.load();
     if(profileDb==s.cat_database&&profileMenu==clickRun.menu)clickRun.slot=slotName;
+    clickRun.requested=clickRun.choices();
     clickRun.mode=mode;clickRun.starting=true;clickRun.expires=GetTickCount64()+6000;
     mkPlayerReady(false);
 }
@@ -115,6 +116,8 @@ void playerHud(){
         ImGui::EndDisabled();
     }
 #ifdef MK_PX_LIVE
+    if(!busy&&mkPrefsValid&&!preferences.confirmGive)
+        ImGui::TextColored({1.f,.77f,.48f,1},"布置时直接投送富余活猫");
     if(!busy&&mkStudy.matches(s,slotName,profileMenu)&&mkAvailability.full&&
        mkAvailability.party==preferences.pureParty&&GetTickCount64()<=mkAvailability.next+1000)
         ImGui::TextColored({.65f,.95f,.74f,1},"当前目标可满配出征 · %d 只",preferences.pureParty);
@@ -129,11 +132,13 @@ void playerHud(){
         ImGui::PushTextWrapPos(460*scale);
         ImGui::TextUnformatted(clickRun.prompt.c_str());
         ImGui::PopTextWrapPos();ImGui::PopStyleColor();
+        if(give)ImGui::TextColored({1,.96f,.84f,1},"点否将保留这只猫，本轮不再投送或丢弃。");
         if(button(discard?"否，保留":give?"否，不投送":"取消",110)){
             Log(discard?"MK_INPUT 拒绝丢弃":give?"MK_INPUT 拒绝投送":"MK_INPUT 取消入箱");
 #ifdef MK_PX_LIVE
             if(give){
                 clickRun.resetPrompt();clickRun.skipSurplus=true;
+                clickRun.flow.deliveryNote="已保留这只猫，本轮不再投送或丢弃。";
                 clickRun.flow.progress(GetTickCount64());
                 controller.updated=controller.stableSince=0;g_last_poll=0;
             }else clickRun.end("已取消，未入箱");

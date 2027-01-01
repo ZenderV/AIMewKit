@@ -103,17 +103,18 @@ struct Day {
         for(auto& e:entries)if(e.offer.cat==id)return true;
         return false;
     }
-    bool blocked(const RoomSnapshot& s,const World& w)const{
-        if(entries.empty())return false;
-        if(!s.valid||s.suspended||!s.in_house||!w.effects)return true;
+    const Entry* blocking(const RoomSnapshot& s,const World& w)const{
+        if(entries.empty())return nullptr;
+        if(!s.valid||s.suspended||!s.in_house||!w.effects)return &entries.back();
         std::set<int> seen;
         for(auto it=entries.rbegin();it!=entries.rend();++it){
-            if(it->state!=Status::Verified)return true;
-            for(auto& c:s.cats)if(c.id==it->offer.cat)return true;
-            if(it->offer.npc!=8&&seen.insert(it->offer.npc).second&&!it->satisfied(w.tasks.at(it->offer.npc)))return true;
+            if(it->state!=Status::Verified)return &*it;
+            for(auto& c:s.cats)if(c.id==it->offer.cat)return &*it;
+            if(it->offer.npc!=8&&seen.insert(it->offer.npc).second&&!it->satisfied(w.tasks.at(it->offer.npc)))return &*it;
         }
-        return false;
+        return nullptr;
     }
+    bool blocked(const RoomSnapshot& s,const World& w)const{return blocking(s,w)!=nullptr;}
 };
 inline Day error(Status state=Status::Unreadable){return Day{{Entry{state}}};}
 inline Day parseDay(const std::string& bytes){

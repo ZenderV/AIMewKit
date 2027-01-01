@@ -129,6 +129,7 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
                 auto& req=f::job;
                 auto& box=scan.items.at(req.index);
                 CHECK(pass==0&&pf::storedBox(box)&&!req.room.empty()&&req.grid);
+                CHECK(run.live.storageFood==world.food);
                 box.room=req.room;box.grid=req.grid;box.actor=box.record+1;box.x=req.x;box.y=req.y;
                 ++placed;
                 std::reverse(scan.items.begin(),scan.items.end());

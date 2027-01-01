@@ -70,6 +70,8 @@ python -B -X utf8 -m sim.home serve --open
 
 ## 源码导航
 
+参与开发请先看[提交规范与检查步骤](CONTRIBUTING.md)。
+
 | 目录 | 内容 |
 | --- | --- |
 | [rooms/player](rooms/player/) · [rooms/ui](rooms/ui/) | 玩家操作、锁猫、家具执行和界面 |

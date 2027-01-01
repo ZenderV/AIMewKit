@@ -536,11 +536,13 @@ void MKRefresh(const roomcats::RoomSnapshot& s){
     }
     if(watch.update(s,profiles)&&!watch.unread.empty()){
         const auto& hit=watch.latest;
+#ifndef MK_PLAYER
         notice="发现繁育目标  "+MKTitle(hit.second)+"  #"+std::to_string(hit.first);
         for(auto& c:s.cats)if(c.id==hit.first){notice+=" "+c.name;break;}
         if(watch.discoveries>1)notice+="  等 "+std::to_string(watch.discoveries)+" 项";
         notice+="\n猫舍分房 → 目标提醒   未读 "+std::to_string(watch.unread.size())+" 项";
         until=GetTickCount64()+12000;
+#endif
         Log("MK_TARGET "+std::to_string(s.game_day)+" "+std::to_string(hit.first)+" "+hit.second);
     }
     if(watch.unread.empty())until=0;

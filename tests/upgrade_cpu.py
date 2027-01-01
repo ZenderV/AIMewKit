@@ -1,4 +1,4 @@
-"""Upgrade regressions using the official v0.1.11 and v0.1.12 player archives."""
+"""Upgrade regressions using the original v0.1.11 and v0.1.12 player archives."""
 
 import os
 import shutil

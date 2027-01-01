@@ -72,7 +72,12 @@ inline Problem targets(const Home& home) {
         const auto& room=home.rooms[r];
         const auto& x=room.a; const auto& y=room.b;
         int c=home.key(r,C),s=c+1,h=c+2;
-        levels[h]=health(room,fixed[h]+room.negativeHealth+supply[H]);
+        double fixedPenalty=room.negativeHealth;
+        for(auto piece:room.pieces) {
+            const auto& item=home.catalog[piece.id];
+            if(item.mobile()) fixedPenalty+=min(0.,item.value[H]);
+        }
+        levels[h]=health(room,fixed[h]+fixedPenalty+supply[H]);
         Tier safety=conflict(room);
         double crowd=max(0,room.count-4);
         if(room.live) for(int i=0;i<3;++i) levels[c][i]=safety[i]+crowd;
@@ -141,12 +146,12 @@ inline Problem targets(const Home& home) {
             double offset=min(0.,p.now[i]);
             if(assigned[i]>offset) {
                 p.need[i]=assigned[i]-offset;
+                p.basic[i]=min(p.need[i],levels[i][0]-offset);
                 p.now[i]-=offset; p.order.push_back(i);
             }
         }
     }
-    double total=sum(p.need);
-    for(int i:p.order) p.points[i]=p.need[i]/total;
+    p.total=sum(p.need)+sum(p.basic);
     return p;
 }
 }

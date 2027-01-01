@@ -6,12 +6,20 @@ from sim.home.core.catalog import catalog
 from sim.home.furniture.layout import grid_for, plan_layout, shape
 
 
+FIELDS = ("Comfort", "Stimulation", "Health", "Appeal")
+NUMERIC_IDOLS = {"special_" + k.lower() + "idol" for k in FIELDS}
+
+
+def fixed_effect(item, special, keys):
+    # Evolution has its own placement and withdrawal ledger.
+    return bool(set(keys).difference(FIELDS) or (special and item not in NUMERIC_IDOLS))
+
+
 @lru_cache(None)
 def movable(item):
     f = catalog()['furniture'][item]
     e = f['effects']
-    return (not f.get('special') and set(e)<={'Comfort','Health','Appeal','Stimulation'}
-            and e.get('Health',0)>=0 and max(e.values(),default=0)>0)
+    return not fixed_effect(item, f.get('special'), e) and max(e.values(), default=0) > 0
 
 
 @lru_cache(None)

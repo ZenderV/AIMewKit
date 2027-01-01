@@ -3,6 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 from rooms.generators.furniture import catalog, load_shapes
 from sim.home.core.catalog import fields
+from sim.home.furniture.space import FIELDS, fixed_effect
 
 
 def generate(work: Path):
@@ -28,9 +29,8 @@ def generate(work: Path):
             raise ValueError(name)
         left, bottom = min(x for x,y,t in body), min(y for x,y,t in body)
         effect_keys = row.keys()-{"name","desc","special","can_be_rare","removed","set"}
-        values = ("Comfort","Stimulation","Health","Appeal")
-        fixed = row.get("special") == "true" or bool(effect_keys-set(values))
-        packed = [name,int(fixed),*(float(row.get(k,0)) for k in values),len(body)]
+        fixed = fixed_effect(name, row.get("special") == "true", effect_keys)
+        packed = [name,int(fixed),*(float(row.get(k,0)) for k in FIELDS),len(body)]
         for x,y,t in body:
             packed.extend((x-left,y-bottom,t))
         packed.append(len(feet))

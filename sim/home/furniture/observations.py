@@ -9,8 +9,7 @@ from sim.home.breeding.pairing import eligible, weight
 from sim.home.household.settlement import fight_weight
 from sim.home.genetics.inheritance import part_kind
 from sim.home.furniture.layout import grid_for, shape, plan_layout
-
-FIELDS = ("Comfort", "Stimulation", "Health", "Appeal")
+from sim.home.furniture.space import FIELDS, fixed_effect
 
 
 @lru_cache(None)
@@ -23,7 +22,7 @@ def definition(item):
             str,
             [
                 item,
-                int(bool(desc.get("special") or set(e) - set(FIELDS))),
+                int(fixed_effect(item, desc.get("special"), e)),
                 *(e.get(k, 0) for k in FIELDS),
                 len(body),
                 *(n for cell in body for n in cell),

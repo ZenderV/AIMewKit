@@ -135,18 +135,17 @@ inline pair<double,Delta> optimize(const Home& home,const Problem& p,const Suppl
         for(int i=0;i<int(columns.size());i++) model.rows[j].terms.emplace_back(i,1.);
     }
     double base=p.score(p.now);
-    for(int i:p.order) {
-        double gap=p.need[i]-max(0.,p.now[i]);
-        if(gap<=0) continue;
-        int from=rowFor(i),j=model.row(0);
+    if(columns.empty() || !p.total) return {base,{}};
+    // Price the complete final room so losing an existing benefit has a cost.
+    for(int i:p.order) for(double cap:{p.basic[i],p.need[i]}) if(cap>0) {
+        int from=rowFor(i),j=model.row(p.now[i]);
         model.rows[j].terms=model.rows[from].terms;
-        int col=model.column(-p.points[i]/p.need[i],gap);
+        int col=model.column(-1./p.total,cap);
         model.rows[j].terms.emplace_back(col,1.);
     }
-    if(model.ub.size()==columns.size()) return {base,{}};
     vector<double> solution;
     double objective=model.solve(integer?int(columns.size()):0,solution);
-    if(!integer) return {min(1.,base-objective),{}};
+    if(!integer) return {min(1.,-objective),{}};
     Delta delta;
     if(solution.empty()) return {base,delta};
     for(int i=0;i<int(columns.size());++i) {
@@ -154,6 +153,6 @@ inline pair<double,Delta> optimize(const Home& home,const Problem& p,const Suppl
         if(delta.empty() || delta.back().first!=key) delta.emplace_back(key,0);
         delta.back().second+=sign*int(std::nearbyint(solution[i]));
     }
-    return {base-objective,delta};
+    return {-objective,delta};
 }
 }

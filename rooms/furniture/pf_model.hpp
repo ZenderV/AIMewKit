@@ -40,7 +40,7 @@ struct Item {
     bool special=false;
     vector<Tile> body,feet;
     bool mobile() const {
-        return !special && value[H]>=0 && *std::max_element(value.begin(),value.end())>0;
+        return !special && *std::max_element(value.begin(),value.end())>0;
     }
     bool shelf() const {
         return std::any_of(body.begin(),body.end(),[](auto t){return t.kind==2;});
@@ -103,14 +103,19 @@ inline double sum(const vector<double>& values) {
     return hi+lo;
 }
 struct Problem {
-    vector<double> now,need,points;
+    vector<double> now,need,basic;
     vector<int> order;
-    explicit Problem(int size):now(size),need(size),points(size){}
-    double floor(int i) const {return min(now[i],need[i]);}
+    double total=0;
+    explicit Problem(int size):now(size),need(size),basic(size){}
+    double floor(int i) const {return min(now[i],basic[i]);}
     double score(const vector<double>& current) const {
         vector<double> terms;
-        for(int i:order) terms.push_back(points[i]*min(1.,max(0.,current[i])/need[i]));
-        return sum(terms);
+        // A point filling the first tier also contributes to the final target.
+        for(int i:order) {
+            double v=max(0.,current[i]);
+            terms.push_back(min(v,basic[i])+min(v,need[i]));
+        }
+        return total>0?sum(terms)/total:0.;
     }
     vector<double> update(const Home& home,const Moves& moves) const {
         auto v=now;

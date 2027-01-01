@@ -45,11 +45,14 @@ def unpack(lines):
         )
     actions = []
     for line in moves:
-        room, item, *args = line.split()
+        room, key, *args = line.split()
+        item = key.removesuffix("#rare")
         if len(args) == 1:
             actions.append(dict(op="store", room=room, item=item, index=int(args[0])))
         else:
             actions.append(dict(op="place", room=room, item=item, at=list(map(int, args))))
+        if key != item:
+            actions[-1]["rare"] = True
     return float(after), comparison, actions
 
 

@@ -13,7 +13,9 @@ from sim.home.furniture.space import FIELDS, fixed_effect
 
 
 @lru_cache(None)
-def definition(item):
+def definition(key):
+    item = key.removesuffix("#rare")
+    factor = 2 if item != key else 1
     desc = catalog()["furniture"][item]
     e = desc["effects"]
     body, feet = shape(item)
@@ -21,9 +23,9 @@ def definition(item):
         map(
             str,
             [
-                item,
+                key,
                 int(fixed_effect(item, desc.get("special"), e)),
-                *(e.get(k, 0) for k in FIELDS),
+                *(factor * e.get(k, 0) for k in FIELDS),
                 len(body),
                 *(n for cell in body for n in cell),
                 len(feet),
@@ -36,15 +38,18 @@ def definition(item):
 def packet(view, stage, roles, pairs, batch):
     cats = {c["id"]: c for c in residents(view)}
     twins = sum(c["parts"].get("head") == 759 for c in cats.values())
-    names = sorted(
-        set(k for k, n in view["inventory"].items() if n)
-        | {k for room in view["rooms"].values() for k in room["items"]}
-    )
+    stock = dict(view["inventory"])
+    stock.update({k + "#rare": n for k, n in view.get("rare_furniture", {}).items()})
+    placed = {
+        r: [k + "#rare" if i in room.get("rare_indices", ()) else k for i, k in enumerate(room["items"])]
+        for r, room in view["rooms"].items()
+    }
+    names = sorted({k for k, n in stock.items() if n} | {k for items in placed.values() for k in items})
     index = {k: i for i, k in enumerate(names)}
     new = Counter(batch)
     rows = [f"PF2 {stage} {twins} {len(names)} {len(view['rooms'])}"]
     for item in names:
-        rows.append(f"{definition(item)} {view['inventory'].get(item, 0)} {new[item]}")
+        rows.append(f"{definition(item)} {stock.get(item, 0)} {new[item]}")
     phi = kinship(view)
     for r, room in view["rooms"].items():
         z = effects(view, r)[0]
@@ -52,14 +57,14 @@ def packet(view, stage, roles, pairs, batch):
         adults = [c for c in group if not young(c)]
         w, h, grid = grid_for(view, r)[1:]
         base = "".join(str(grid[x, y]) for y in range(h + 2) for x in range(w + 2))
-        bad = bool(room.get("waste") or room.get("waste_cells") or room.get("rare_indices"))
+        bad = bool(room.get("waste") or room.get("waste_cells"))
         anchors = room.get("anchors")
         if anchors is None:
             current = plan_layout(view, r)
             anchors = current["anchors"]
             bad |= not current["fits"]
         info = [r, w, h, base, 1 if bad else 2 if "anchors" not in room else 0, len(room["items"])]
-        for item, anchor in zip(room["items"], anchors, strict=True):
+        for item, anchor in zip(placed[r], anchors, strict=True):
             info.extend((index[item], *(anchor or (0, 0))))
         info.extend(
             (

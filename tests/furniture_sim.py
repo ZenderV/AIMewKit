@@ -34,7 +34,18 @@ def main():
         assert grid_for(state, "Attic")[1:3] == expected
         plan = preview(state, "grow", roles, pairs)
         assert plan["after"] == 1 and len(plan["steps"]) == 3
-    print("pureF simulator placement, repeat and attic grids OK")
+    state["inventory"] = {item: 1}
+    state["rare_furniture"] = {item: 1}
+    both = preview(state, "grow", roles, pairs)
+    assert len(both["steps"]) == 2 and both["after"] == result["after"]
+    assert sum(step.get("rare", False) for step in both["steps"]) == 1
+    for step in both["steps"]:
+        room = state["rooms"][step["room"]]
+        state = apply(state, [dict(op="place", item=item, room=step["room"], rare=step.get("rare", False),
+                                   anchors=room["anchors"] + [step["at"]], require_fit=True)])["state"]
+    again = preview(state, "grow", roles, pairs)
+    assert again["mode"] != "skip" and not again["steps"]
+    print("pureF simulator placement, mixed quality, repeat and attic grids OK")
 
 
 if __name__ == "__main__":

@@ -132,11 +132,13 @@ inline void dispatch(const RoomSnapshot& live,const Profiles& g,const World& act
        !w.defenseKnown||w.box.empty()||!findPlace(s,w.box)||returnCount(live,actual)||!a.mission.issue.empty())
         return refuse("无法核实出征条件，请检查家园、任务和出征箱。");
     if(!w.boss.empty()&&w.countdown<=1)return refuse("临近守家，暂停自动选猫。");
-    const bool starter=!a.pure&&!a.pair.a&&LivePlan::noPair(s,g);
+    const bool starter=!a.pure&&!a.pair.a&&PlayerGoal::noPair(s,g);
     if(starter){
         // Keep the existing no-pair exception. Its own nomination is never
         // allowed to bypass the remaining-household protections.
-        a.team=chooseOuting(s,g,w,cfg,goal.goals).team;
+        auto options=cfg;
+        px2::protectSources(s,g,goal.history.targets.goals,options);
+        a.team=chooseOuting(s,g,w,options,goal.goals).team;
     }else if(!a.pure||!a.purePreview||!a.safe||!a.pair.a)
         return refuse("当前繁育方案无法安全出征，请检查分房。");
 

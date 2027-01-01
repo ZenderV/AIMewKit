@@ -30,12 +30,17 @@ def generate(work: Path):
         left, bottom = min(x for x,y,t in body), min(y for x,y,t in body)
         effect_keys = row.keys()-{"name","desc","special","can_be_rare","removed","set"}
         fixed = fixed_effect(name, row.get("special") == "true", effect_keys)
-        packed = [name,int(fixed),*(float(row.get(k,0)) for k in FIELDS),len(body)]
+        packed = [len(body)]
         for x,y,t in body:
             packed.extend((x-left,y-bottom,t))
         packed.append(len(feet))
         for x,y in feet:
             packed.extend((x-left,y-bottom))
-        definitions.append('{"%s",{%d,%d,"%s"}},' % (name,left,bottom," ".join(map(str,packed))))
+        # The solver sees separate stock for each quality, with identical geometry.
+        for factor in (1, 2) if row.get("can_be_rare") != "false" else (1,):
+            key = name if factor == 1 else name + "#rare"
+            values = [factor * float(row.get(k, 0)) for k in FIELDS]
+            line = " ".join(map(str, [key, int(fixed), *values, *packed]))
+            definitions.append('{"%s",{%d,%d,"%s"}},' % (key, left, bottom, line))
     (work/"pf_catalog.generated.inl").write_text("\n".join(definitions),encoding="utf8")
     (work/"pf_fixed.generated.inl").write_text("\n".join(extras),encoding="utf8")

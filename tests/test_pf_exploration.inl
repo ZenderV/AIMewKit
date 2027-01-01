@@ -17,8 +17,7 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     history.targets.slot = slot;
     history.targets.goals = {{2, 759}};
     f::Job job;
-    job.items = {item(1, "set_monster_chair"), item(2, "special_evolutionidol"), item(3, "special_fightidol")};
-    job.items[0].flags = 2;
+    job.items = {item(1, "special_birthcontrol"), item(2, "special_evolutionidol"), item(3, "special_fightidol")};
     click(s, g, w, a, job, study, slot);
     f::Job sample;
     sample.items = {item(5, "set_sewer_sink")};
@@ -53,8 +52,17 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     auto house = w;
     house.slot = secondSlot;
     click(s, g, house, a, combined, other, secondSlot);
-    sample.items[1].flags = 2;
-    CHECK(labPlan().steps.empty());
+    sample.items[0].flags = 2;
+    auto rare = puref::parse(pf::demand(s, g, w, a, study, sample, {}).input.c_str());
+    auto& sink = rare.catalog.front();
+    CHECK(sink.name == "set_sewer_sink#rare" && sink.value[puref::E] == 2 && sink.value[puref::H] == -2);
+    auto rareDemand = pf::demand(s, g, w, a, study, sample, {});
+    auto rarePlan = solve(rareDemand, sample);
+    CHECK(!rarePlan.finalRows.at(5).room.empty() && rarePlan.finalRows.at(5).flags == 2);
+    auto placed = sample;
+    for (auto& i : placed.items) i = rarePlan.finalRows.at(i.id);
+    auto withdraw = pf::withdraw(pf::demand(s, g, w, a, study, placed, {}), placed, {{5, placed.items[0]}});
+    CHECK(withdraw.finalRows.at(5).room.empty() && withdraw.finalRows.at(5).flags == 2);
     sample.items.clear();
     for (auto key : {"special_healthidol", "special_comfortidol", "special_stimulationidol", "special_appealidol",
                      "special_suppressoridol", "special_fightidol", "special_foodbox", "special_evolutionidol"})

@@ -5,7 +5,7 @@
 
 namespace mewkit::pf {
 inline bool ordinaryEvolution(const Item& i) {
-    return !(i.flags & 2) && explorationItem(i.key);
+    return explorationItem(i.key);
 }
 
 // The record contains only verified placements. A manual edit relinquishes
@@ -70,7 +70,7 @@ inline Replay liftItems(const Demand& demand, const Job& job, const Rows& owned)
         for (auto& i : job.items)
             if (i.room == room.name) {
                 if (owned.count(i.id)) {
-                    check(equal(i, owned.at(i.id)) && !(i.flags & 2), "item changed");
+                    check(equal(i, owned.at(i.id)), "item changed");
                     lift.insert(int(ids.size()));
                 }
                 ids.push_back(i.id);
@@ -90,7 +90,7 @@ inline Replay liftItems(const Demand& demand, const Job& job, const Rows& owned)
                 continue;
             }
             if (lift.count(i)) continue;
-            check(!(result.finalRows.at(ids[i]).flags & 2) && home.catalog.at(piece.id).mobile(),
+            check(home.catalog.at(piece.id).mobile(),
                   "fixed object on exploration furniture");
             copies[piece.id].push_back(ids[i]);
             movable.push_back(piece.id);

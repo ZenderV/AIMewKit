@@ -5,7 +5,7 @@ namespace mewkit::pf {
 // Only an explicit arrangement may lift blockers. Never treat an invalid
 // breeding decision as permission to move residents or give away cats.
 inline bool blocker(const Item& i, const World& w, const px::History& history) {
-    if (i.room.empty() || (i.flags & 2)) return false;
+    if (i.room.empty()) return false;
     const auto& model = decor::catalog().at(i.key);
     if (model.food || i.key == "poop") return false;
     const auto& e = model.value;
@@ -29,7 +29,7 @@ inline Replay repair(const RoomSnapshot& s, const Profiles& genes, const World& 
     auto viable = [&](const Rows& remove, px::LivePlan& view, Today& plan) {
         auto test = w;
         for (const auto& [id, item] : remove)
-            test.rooms.at("room:" + item.room).sum.add(decor::catalog().at(item.key).value, -1);
+            test.rooms.at("room:" + item.room).sum.add(decor::Piece{"",item.key,bool(item.flags & 2)}.stats(), -1);
         return view.update(study, s, genes, test, cfg, study.menu, false, false, plan) ==
                    px::LiveStatus::Ready && plan.pure && plan.safe;
     };

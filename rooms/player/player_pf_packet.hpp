@@ -49,10 +49,10 @@ inline std::string packet(const RoomSnapshot& s,const Profiles& g,const World& w
     std::map<std::string,std::vector<const Item*>> placed;
     for(const auto& i:job.items){
         check(!i.room.empty()?w.rooms.count("room:"+i.room)!=0:true,"wrong room");
-        if(i.room.empty()&&(i.flags&2))continue; // never substitute rare copies
-        ids.emplace(i.key,0);
+        auto key=solverKey(i);
+        ids.emplace(key,0);
         if(!i.room.empty())placed[i.room].push_back(&i);
-        else{++stock[i.key];if(batch.count(i.id))++added[i.key];}
+        else{++stock[key];if(batch.count(i.id))++added[key];}
     }
     std::map<std::string,std::vector<const Cat*>> groups;
     int twins=0,total=0;
@@ -91,18 +91,16 @@ inline std::string packet(const RoomSnapshot& s,const Profiles& g,const World& w
         check(room.count==int(group.size()),"bad projection");
         const auto& grid=decor::emptyBoard(key,int(w.rooms.size()));
         const auto& pieces=placed[name];
-        bool rare=false;
         double negative=0,noKittens=0,prevent=0,allowGay=0;
         for(auto i:pieces){
-            rare|=bool(i->flags&2);
             noKittens+=i->key=="special_birthcontrol";
             prevent+=i->key=="special_sexed";allowGay+=i->key=="special_seahorse";
             negative+=std::max(0.,-decor::catalog().at(i->key).value.health)*(i->flags&2?2:1);
         }
-        out<<name<<" "<<grid.width-2<<" "<<grid.height-2<<" "<<grid.tiles<<" "<<rare<<" "<<pieces.size();
+        out<<name<<" "<<grid.width-2<<" "<<grid.height-2<<" "<<grid.tiles<<" 0 "<<pieces.size();
         for(auto i:pieces){
             const auto& shape=definition(i->key);
-            out<<" "<<ids.at(i->key)<<" "<<i->x+shape.left<<" "<<i->y+shape.bottom;
+            out<<" "<<ids.at(solverKey(*i))<<" "<<i->x+shape.left<<" "<<i->y+shape.bottom;
         }
         std::vector<const Cat*> adults;
         bool older=false,injured=false,sick=false;

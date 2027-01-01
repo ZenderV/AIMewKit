@@ -42,7 +42,7 @@ inline Replay placeStorage(const Demand& demand, const Job& job, const RoomSnaps
             }
             if (clear && lift.empty()) continue;
             auto movable = [&](int n) {
-                return !(before.at(ids[n]).flags & 2) && h.movable(room.pieces[n]) &&
+                return h.movable(room.pieces[n]) &&
                        !h.catalog[room.pieces[n].id].value[puref::E];
             };
             if (!std::all_of(lift.begin(), lift.end(), movable)) continue;

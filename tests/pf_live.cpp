@@ -134,6 +134,10 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
             if(req.room.empty()){
                 CHECK(!i.room.empty()&&!puts);
                 world.rooms.at("room:"+i.room).sum.add(stats,-1);
+                if(i.key=="special_foodbox"){
+                    CHECK(run.live.liftedFood==140);
+                    world.food=world.limit=100;
+                }
                 ++lifts;
             }else{
                 CHECK(i.room.empty()&&lifts==original);
@@ -200,7 +204,7 @@ World click(const RoomSnapshot& s,const Profiles& profiles,World world,Today tod
                 CHECK(request.room.empty()==(delta<0));
                 auto key="room:"+(delta>0?request.room:piece.room);
                 auto& room=world.rooms.at(key);
-                room.sum.add(decor::catalog().at(piece.key).value,delta);
+                room.sum.add(decor::Piece{"",piece.key,bool(piece.flags&2)}.stats(),delta);
                 room.tenRoom=room.sum.evolution>0?-1:0;
                 piece.grid=request.grid;piece.room=request.room;
                 piece.x=request.x;piece.y=request.y;piece.actor=piece.grid?110:0;
@@ -411,21 +415,35 @@ void fixture(){
     auto legacy=job;
     auto& outside=legacy.items.front();
     outside.room="Attic";outside.grid=2;outside.actor=outside.record+1;outside.x=35;
-    auto house=w;house.rooms.at("room:Attic").sum.add(decor::catalog().at(outside.key).value);
+    outside.flags=2; // Same key as two ordinary copies in the drawer.
+    auto house=w;
+    house.rooms.at("room:Attic").sum.add(decor::Piece{"",outside.key,true}.stats());
+    house.food=house.limit=140;
     legacy.items.push_back(item(4,"special_foodbox"));
+    auto& cabinet=legacy.items.back();
+    cabinet.room="Floor1_Large";cabinet.grid=1;cabinet.actor=cabinet.record+1;
     legacy.items.push_back(item(5,"special_foodbox"));
     click(s,genes,house,a,legacy,h,key,true);
+    auto path=pf::ledgerFile(std::filesystem::current_path(),key);
+    auto placed=pf::Ledger::decode(same_day::read(path),key);
+    CHECK(placed.rows.at(1).flags==2&&!placed.rows.at(1).room.empty());
+    CHECK(!placed.rows.at(2).flags&&!placed.rows.at(3).flags);
     pf::Ledger now{key,"single",10,2,pf::index(job)};
     CHECK(now.added({}).size()==3);
     auto old=pf::Ledger::decode(now.encode(),key);
     CHECK(!now.due(old)&&now.added(old).empty());
     old.rows.at(2).room="Attic";CHECK(now.due(old)&&now.added(old).empty());
     old.rows.erase(2);CHECK(now.added(old)==std::set<Id>{2});
-    now.rows.at(2).flags=2;CHECK(now.added(old).empty());
+    now.rows.at(2).flags=2;CHECK(now.added(old)==std::set<Id>{2});
     rejects([&]{pf::Ledger::decode(now.encode(),key+"x");});
     rejects([&]{pf::Ledger::decode(now.encode()+"x",key);});
-    auto path=pf::ledgerFile(std::filesystem::current_path(),key);
-    CHECK(same_day::write(path,now.encode()));now.day=9;
+    auto previous=now;previous.byQuality=false;
+    CHECK(same_day::write(path,previous.encode()));
+    auto upgrading=pf::previous(path,now);
+    CHECK(now.due(upgrading)&&now.added(upgrading)==std::set<Id>{2});
+    CHECK(same_day::write(path,now.encode()));
+    CHECK(!now.due(pf::previous(path,now)));
+    now.day=9;
     CHECK(pf::previous(path,now).rows.empty());
     auto extra=item(9,"special_birthcontrol");job.items.push_back(extra);
     auto special=puref::parse(pf::packet(s,genes,w,a,job,"single",{}).c_str());

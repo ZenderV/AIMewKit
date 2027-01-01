@@ -10,6 +10,9 @@ struct Result {
     int proposals = 0, retries = 0;
     bool valid = false, held = false;
 };
+inline bool youngDonor(const Genes& v) {
+    return !v.aging && !v.banned && v.fertility > 0 && !v.has("D/EternalYouth");
+}
 struct Row {
     const Cat* cat = nullptr;
     const Genes* genes = nullptr;
@@ -223,7 +226,7 @@ inline Result propose(const RoomSnapshot& s, const Profiles& genes, const World&
                             genetic7(cat) == 7 && cat.details.inbreeding >= 0 &&
                                 cat.details.inbreeding <= .10 && !v.slots && !birthDefects(v, true) &&
                                 acceptable(v),
-                            !v.aging && !v.banned && v.fertility > 0};
+                            youngDonor(v)};
         }
     if (rows.empty()) return {};
     std::map<std::string, int> residents;
@@ -310,7 +313,8 @@ inline Result propose(const RoomSnapshot& s, const Profiles& genes, const World&
                                    m ? bonus : nullptr, &portfolio);
             ++out.proposals;
             auto& p = d.plan;
-            if (!p.pure || !p.complete || !p.safe || p.incoming || p.remains || !p.purePreview ||
+            if (!p.pure || !p.complete || p.incoming || p.remains || !p.purePreview ||
+                (!p.safe && (cfg.trip == Options::Trip::Suggest || out.valid)) ||
                 coverage(rows, p.pureKeep) != out.available)
                 continue;
             bool ok = true;
@@ -324,8 +328,7 @@ inline Result propose(const RoomSnapshot& s, const Profiles& genes, const World&
                     ok = false;
             // minRoster fills seats in the shared layout. The player host
             // checks it before each gift and asks before boarding below the floor.
-            bool hold =
-                !ok || int(p.team.size()) != cfg.pureParty || coverage(rows, remaining(p)) != out.available;
+            bool hold = !ok || coverage(rows, remaining(p)) != out.available;
             {
                 auto left = remaining(p);
                 bool protect = true;
@@ -349,11 +352,14 @@ inline Result propose(const RoomSnapshot& s, const Profiles& genes, const World&
                 p.squad = {};
             }
 
-            Rank r = rank(p, rows, goals, out.available, links, kin, urgent);
+            // Keep safe partial crews for the player's optional parent loans.
+            hold |= int(p.team.size()) != cfg.pureParty;
+            // Overflow permits surplus handling only. Any safe layout wins over it.
+            Rank r = p.safe ? rank(p, rows, goals, out.available, links, kin, urgent) : Rank{};
             if (production && !hold && p.team.size() == 3 &&
                 std::all_of(p.team.begin(), p.team.end(), [&](Id i) { return portfolio.fighter.at(i) > 0; }))
                 std::get<2>(r) += 100.;
-            if (!out.valid || r > best) {
+            if (!out.valid || !out.decision.plan.safe || r > best) {
                 out.valid = true;
                 best = r;
                 out.held = hold;

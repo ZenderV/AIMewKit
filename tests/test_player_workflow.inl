@@ -210,8 +210,9 @@ void blockedRoom(){
     blocker.key="special_suppressoridol";
     suppressed.rooms.at("room:Floor1_Large").sum.add(decor::catalog().at(blocker.key).value);
     CHECK(pf::blocker(blocker,suppressed,mkStudy.record.history));
-    auto rare=idol;rare.flags=2;
-    CHECK(!pf::blocker(rare,world,mkStudy.record.history));
+    auto rare=item(11,"set_sewer_sink");rare.room=idol.room;rare.flags=2;
+    auto unhealthy=world;unhealthy.rooms.at("room:"+rare.room).sum.health=-2;
+    CHECK(pf::blocker(rare,unhealthy,mkStudy.record.history));
     auto stock=idol;stock.room.clear();
     CHECK(!pf::blocker(stock,world,mkStudy.record.history));
     preferences.rush=preferences.phased=preferences.newBlood=preferences.complement=true;
@@ -292,7 +293,89 @@ void receiptChecks(){
     for(const auto& raw:{first,complete+complete,first+"verified"})
         CHECK(ledger::parseDay(raw).blocked(g_snapshot,world));
 }
+void playerRegressions(){
+    using px::LiveStatus;
+    auto house=[](int rooms,int count){
+        reset(rooms,8);
+        preferences.rush=preferences.phased=preferences.newBlood=preferences.complement=true;
+        preferences.minRoster=12;preferences.pureExtra=3;preferences.pureParty=2;
+        for(auto& [key,cap]:world.rooms){cap.count=0;cap.sum.comfort=5;}
+        auto& s=g_snapshot;
+        for(int i=0;i<count;++i){
+            if(i>=8){
+                auto c=s.cats[i%8];c.id=i+1;c.component=100+c.id;
+                profiles[c.id]=profiles.at(1);profiles[c.id].seed=300+c.id;
+                world.family[c.id]={};world.aura[c.id]={};world.canBox.insert(c.id);
+                s.cats.push_back(c);
+            }
+            auto& c=s.cats[i];auto& loc=s.locations[(i/4)%rooms];
+            c.location_key=loc.key;c.location=loc.component;
+            ++world.rooms.at(loc.key).count;
+        }
+        world.crossed=true;
+        mkStudy.record.history.active=rooms>=4;
+    };
+    auto& s=g_snapshot;auto& h=mkStudy.record.history;
+    auto plan=[&](px::LivePlan& live,bool box=false){
+        observe();
+        return live.update(mkStudy,s,profiles,world,preferences,profileMenu,false,!box,today,box);
+    };
+    for(bool goal:{false,true}){
+        house(4,37);
+        if(goal){h.targets.goals={{2,759}};profiles[2].pfParts[2]=759;profiles[2].keys.insert(px::twin);}
+        px::LivePlan live;
+        CHECK(plan(live)==LiveStatus::Ready&&!today.safe&&!today.shifts&&today.team.empty());
+        live.pin();
+        CHECK(std::any_of(s.cats.begin(),s.cats.end(),[&](auto& c){return live.mayRelease(c.id,today,preferences);}));
+        CHECK(!goal||!live.mayRelease(2,today,preferences));
+        live.afterDelivery();
+        --world.rooms.at(s.cats.back().location_key).count;s.cats.pop_back();
+        CHECK(plan(live)==LiveStatus::Ready&&today.safe);
+    }
+    house(3,16);h.targets.goals={{2,759}};
+    profiles[8].keys.insert("D/EternalYouth");profiles[8].slots=1;
+    preferences.locked.insert(8);s.cats.back().details.genetic.fill(1);
+    for(Id id:{8,16}){profiles[id].pfParts[2]=759;profiles[id].keys.insert(px::twin);}
+    px::LivePlan keep;
+    CHECK(plan(keep)==LiveStatus::Ready&&today.pureKeep.count(16));
+    CHECK(!px2::preserves(s,profiles,h.targets.goals,{8},false));
+    for(bool loans:{false,true}){
+        house(4,12);preferences.allowBorrow=loans;
+        px::LivePlan trip;
+        CHECK(plan(trip,true)==LiveStatus::Ready);
+        std::set<Id> parents;
+        for(auto& [key,p]:px::plannedPairs(today))parents.insert(p.begin(),p.end());
+        world.canBox={*parents.begin()};
+        for(auto& c:s.cats)if(!parents.count(c.id)){world.canBox.insert(c.id);break;}
+        CHECK(plan(trip,true)==LiveStatus::Ready&&today.team.size()==1);
+        auto first=today.team.front();
+        px::dispatch(s,profiles,world,px::PlayerGoal(mkStudy,preferences),today,mkAfter);
+        if(loans)CHECK(today.playerExact&&today.team.size()==2&&today.team.front()==first&&today.borrowed.size()==1);
+        else CHECK(!today.playerExact&&today.team.empty()&&mkAfter.issue.find("1 / 2")!=std::string::npos);
+    }
+    for(bool active:{false,true}){
+        house(4,8);h.active=active;preferences.pureParty=1;
+        for(auto& c:s.cats)c.details.sex=0;
+        h.targets.goals={{2,759}};profiles[1].pfParts[2]=759;profiles[1].keys.insert(px::twin);
+        px::LivePlan trip;
+        CHECK(plan(trip,true)==LiveStatus::Ready);
+        px::dispatch(s,profiles,world,px::PlayerGoal(mkStudy,preferences),today,mkAfter);
+        CHECK(today.playerExact&&today.team.size()==1&&today.team.front()!=1);
+    }
+    house(2,8);world.food=world.limit=180;
+    px::LivePlan setup;
+    CHECK(plan(setup)==LiveStatus::Ready);
+    setup.pin();setup.liftedFood=180;
+    for(int cap:{140,100,140,180}){
+        world.food=world.limit=cap;
+        CHECK(plan(setup)==LiveStatus::Ready);
+    }
+    world.food--;
+    CHECK(plan(setup)==LiveStatus::Changed);
+    std::cout<<"Overflow, permanent kittens, mixed loans, no-pair dispatch and cabinet limits OK\n";
+}
 void playerChecks(){
+    playerRegressions();
     receiptChecks();
     reset(4,2);
     PlayerHouse legacy;

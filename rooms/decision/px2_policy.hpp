@@ -39,7 +39,7 @@ inline void protectSources(const RoomSnapshot& s, const Profiles& g, const Goals
                 const auto& v = g.at(c.id);
                 if (!t.has(v)) continue;
                 any.insert(c.id);
-                if (!v.aging && !v.banned && v.fertility > 0) young.insert(c.id);
+                if (youngDonor(v)) young.insert(c.id);
             }
         if (any.size() == 1) cfg.locked.insert(*any.begin());
         if (young.size() == 1) cfg.locked.insert(*young.begin());
@@ -55,7 +55,7 @@ inline bool preserves(const RoomSnapshot& s, const Profiles& g, const Goals& goa
                 if (!t.has(v)) continue;
                 ++total;
                 left += stay.count(c.id);
-                if (!v.aging && !v.banned && v.fertility > 0) {
+                if (youngDonor(v)) {
                     ++young;
                     kept += stay.count(c.id);
                 }

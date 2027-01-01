@@ -9,6 +9,8 @@ using furniture::Item;
 using furniture::Job;
 using Rows=std::map<Id,Item>;
 inline void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+// Only the solver groups copies by quality. Game keys and instance IDs stay intact.
+inline std::string solverKey(const Item& i){return i.flags&2 ? i.key+"#rare" : i.key;}
 inline bool equal(const Item& a,const Item& b){
     return a.id==b.id&&a.key==b.key&&a.flags==b.flags&&a.room==b.room&&
            (a.room.empty()||(a.x==b.x&&a.y==b.y));
@@ -34,9 +36,10 @@ struct Ledger {
     std::string slot,stage;
     int day=-1,rooms=0;
     Rows rows;
+    bool byQuality=true;
     std::string encode()const{
         std::ostringstream out;
-        out<<"PFSTOCK1 "<<slot<<" "<<day<<" "<<stage<<" "<<rooms<<" "<<rows.size()<<"\n";
+        out<<(byQuality?"PFSTOCK2 ":"PFSTOCK1 ")<<slot<<" "<<day<<" "<<stage<<" "<<rooms<<" "<<rows.size()<<"\n";
         for(const auto& [id,i]:rows)
             out<<id<<" "<<i.key<<" "<<int(i.flags)<<" "<<(i.room.empty()?"-":i.room)
                <<" "<<(i.room.empty()?0:i.x)<<" "<<(i.room.empty()?0:i.y)<<"\n";
@@ -45,7 +48,7 @@ struct Ledger {
     static Ledger decode(const std::string& raw,const std::string& owner){
         Ledger v;std::string tag;int count;
         std::istringstream in(raw);
-        check(bool(in>>tag>>v.slot>>v.day>>v.stage>>v.rooms>>count)&&tag=="PFSTOCK1"&&
+        check(bool(in>>tag>>v.slot>>v.day>>v.stage>>v.rooms>>count)&&(tag=="PFSTOCK1"||tag=="PFSTOCK2")&&
               same_day::valid(owner)&&v.slot==owner&&v.day>=0&&v.day<=100000000&&
               (v.stage=="grow"||v.stage=="seven"||v.stage=="stable"||v.stage=="single")&&
               v.rooms>0&&v.rooms<=5&&count>=0&&count<=4096,"invalid inventory header");
@@ -58,12 +61,13 @@ struct Ledger {
             if(i.room=="-")i.room.clear();
             check(v.rows.emplace(i.id,i).second,"duplicate stock");
         }
+        v.byQuality=tag=="PFSTOCK2";
         check(v.encode()==raw,"incomplete inventory");
         return v;
     }
     std::set<Id> added(const Ledger& old)const{
         std::set<Id> result;
-        for(const auto& [id,i]:rows)if(i.room.empty()&&!(i.flags&2)&&!old.rows.count(id))result.insert(id);
+        for(const auto& [id,i]:rows)if(i.room.empty()&&!old.rows.count(id))result.insert(id);
         return result;
     }
     bool due(const Ledger& old)const{
@@ -77,6 +81,9 @@ inline std::filesystem::path ledgerFile(const std::filesystem::path& folder,cons
 inline Ledger previous(const std::filesystem::path& file,const Ledger& now){
     if(!std::filesystem::exists(file))return {};
     auto old=Ledger::decode(same_day::read(file),now.slot);
-    return old.day>now.day?Ledger{}:old;
+    if(old.day>now.day)return {};
+    // The old planner recorded rare pieces but never considered them for placement.
+    if(!old.byQuality)for(const auto& [id,i]:now.rows)if(i.flags&2)old.rows.erase(id);
+    return old;
 }
 } // namespace mewkit::pf

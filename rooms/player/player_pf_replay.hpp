@@ -44,7 +44,7 @@ inline Replay preflight(const std::string& request,const std::string& response,
     std::map<std::string,std::set<Id>> stock;
     for(const auto& i:job.items){
         if(!i.room.empty())rooms[i.room].push_back(i.id);
-        else if(!(i.flags&2)&&(result.mode!="new"||added.count(i.id)))stock[i.key].insert(i.id);
+        else if(result.mode!="new"||added.count(i.id))stock[solverKey(i)].insert(i.id);
     }
     std::map<std::string,int> byRoom,byKey;
     for(int n=0;n<h.count();++n){
@@ -54,7 +54,7 @@ inline Replay preflight(const std::string& request,const std::string& response,
             auto& item=rows.at(rooms[room.name][j]);
             auto& def=definition(item.key);
             auto p=room.pieces[j];
-            check(h.catalog.at(p.id).name==item.key&&p.at==item.x+def.left+(item.y+def.bottom)*room.stride(),
+            check(h.catalog.at(p.id).name==solverKey(item)&&p.at==item.x+def.left+(item.y+def.bottom)*room.stride(),
                   "anchor mismatch");
         }
     }
@@ -74,7 +74,7 @@ inline Replay preflight(const std::string& request,const std::string& response,
             check(result.mode=="global"&&x>=0&&size_t(x)<list.size(),"bad removal");
             step.id=list[x];move.index=x;
             const auto& piece=rows.at(step.id);
-            check(piece.key==key&&piece.room==dest&&!(piece.flags&2),"wrong removal");
+            check(solverKey(piece)==key&&piece.room==dest,"wrong removal");
             list.erase(list.begin()+x);
             drawer.insert(step.id);
         }else{

@@ -34,7 +34,7 @@ inline std::vector<Step> collect(Job& job, World& world, Today& plan, std::set<I
     std::map<Id,int> height;
     for(auto& i:job.items){
         if(i.key=="autofeeder"||i.key=="poop")continue;
-        if(!(i.flags&2))added.insert(i.id);
+        added.insert(i.id);
         if(i.room.empty())continue;
         auto key="room:"+i.room;
         auto effects=decor::Piece{key,i.key,bool(i.flags&2)}.stats();

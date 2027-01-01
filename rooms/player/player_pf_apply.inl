@@ -69,8 +69,6 @@
             if(run.initialize)work.plan.steps.insert(work.plan.steps.begin(),lifts.begin(),lifts.end());
             run.flow.planned();
             if(work.plan.mode=="skip"){
-                for(auto& item:next.items)if(!item.room.empty()&&(item.flags&2))
-                    return skipRest("房内有特殊家具，未能核实摆放，保留现有布局");
                 return skipRest("无法核实剩余家具的摆放，保留现有布局");
             }
             if(!pf::safeAfter(actual,work.plan.finalRows,s,world,run.live))
@@ -141,7 +139,10 @@
             return false;
         }
         work.prepare(next,s);
-        if(work.plan.mode=="storage"&&pf::storedBox(next.items.at(next.index)))
+        const auto& item=next.items.at(next.index);
+        if(run.initialize&&item.key=="special_foodbox"&&!item.room.empty()&&run.live.liftedFood<0)
+            run.live.liftedFood=world.food;
+        if(work.plan.mode=="storage"&&pf::storedBox(item))
             run.live.storageFood=world.food;
         f::error=0;f::job=std::move(next);run.checkFurniture=true;
         controller.updated=controller.stableSince=0;g_last_poll=0;

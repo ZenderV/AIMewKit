@@ -56,6 +56,15 @@ struct PlayerGoal {
     Progress progress;
     bool inherited=false;
     const History& history;
+    static bool noPair(const RoomSnapshot& s,const Profiles& genes){
+        std::vector<const Cat*> adults;
+        for(const auto& c:s.cats)if(home(c.location_key)&&eligible(c,genes.at(c.id))){
+            for(auto mate:adults)
+                if(matchesPair(c,genes.at(c.id),*mate,genes.at(mate->id)))return false;
+            adults.push_back(&c);
+        }
+        return true;
+    }
     bool combined()const{return history.active&&(history.explore||!history.targets.goals.empty());}
     PlayerGoal(const PlayerStudy& study,const Options& options):cfg(options),progress(study.record.progress()),history(study.record.history){
         const bool active=study.record.twins&&study.facts.carriers>0;
@@ -81,7 +90,7 @@ struct PlayerGoal {
         }
         auto options=cfg;
         const auto& sel=history.targets;
-        if(combined()){
+        if(combined()&&!(box&&noPair(s,genes))){
             options.tenTargets=sel.goals.size()==10;
             options.trip=box?Options::Trip::Suggest:
                 history.returned==s.game_day?Options::Trip::Returned:Options::Trip::Stay;
@@ -160,6 +169,8 @@ struct LivePlan {
     std::map<Id,std::string> origins;
     std::string identity,boxKey;
     bool pinned=false;
+    int previousFood=0;
+    int liftedFood=-1; // Food before collecting the first cabinet during initialization.
     int storageFood=-1; // Allow the next refill after placing a food cabinet, once.
 
     void afterDelivery(){*this={};}
@@ -191,15 +202,6 @@ struct LivePlan {
         }
         return true;
     }
-    static bool noPair(const RoomSnapshot& s,const Profiles& genes){
-        std::vector<const Cat*> adults;
-        for(const auto& c:s.cats)if(home(c.location_key)&&eligible(c,genes.at(c.id))){
-            for(auto mate:adults)
-                if(matchesPair(c,genes.at(c.id),*mate,genes.at(mate->id)))return false;
-            adults.push_back(&c);
-        }
-        return true;
-    }
     LiveStatus update(const PlayerStudy& study,const RoomSnapshot& s,const Profiles& genes,
                       const World& w,const Options& cfg,Id menu,bool placed,bool decorating,Today& out,bool box=false){
         out={};out.complete=false;
@@ -208,11 +210,12 @@ struct LivePlan {
         if(pinned){
             if(!located(s,placed))return LiveStatus::Changed;
             if(key!=identity){
-                if(box||placed||!decorating||storageFood<0||w.food<=storageFood)return LiveStatus::Changed;
-                // The pantry can fill new storage before the native furniture receipt.
-                // Recheck every other field. Inventory and placement still need a receipt.
+                if(box||placed||!decorating)return LiveStatus::Changed;
+                const bool capped=liftedFood>=0&&w.limit>0&&w.food==std::min(liftedFood,w.limit);
+                const bool refill=storageFood>=0&&w.food>storageFood;
+                if(!capped&&!refill)return LiveStatus::Changed;
                 auto before=w;
-                before.food=storageFood;
+                before.food=previousFood;
                 if(householdKey(study,s,genes,before,cfg)!=identity)return LiveStatus::Changed;
                 identity=key;storageFood=-1;
             }
@@ -224,7 +227,9 @@ struct LivePlan {
             // A verified single-sex household still needs the normal expedition
             // button. This exception never authorizes a move or a donation at home.
             if(!plan.pure||!plan.pair.a||!plan.pair.b||plan.pureKeep.empty()){
-                if(!box||plan.pair.a||!noPair(view.cats,genes))return LiveStatus::NoPlan;
+                if(!box||plan.pair.a||!PlayerGoal::noPair(view.cats,genes))return LiveStatus::NoPlan;
+                // No breeding roster exists. Dispatch checks the actual residents left behind.
+                for(const auto& c:view.cats.cats)if(home(c.location_key))plan.pureKeep.insert(c.id);
             }
             if(!study.record.history.targets.goals.empty()&&
                !px2::preserves(view.cats,genes,study.record.history.targets.goals,plan.pureKeep,
@@ -237,6 +242,7 @@ struct LivePlan {
             }
             fixed=std::move(plan);identity=std::move(key);
         }
+        previousFood=w.food;
         auto current=fixed;
         if(!box&&!project(s,w,current)&&!decorating)return LiveStatus::Unsafe;
         out=std::move(current);

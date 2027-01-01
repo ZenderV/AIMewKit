@@ -54,7 +54,7 @@ inline Problem targets(const Home& home) {
     Effect supply{};
     auto account=[&](const Item& item,int count,int room) {
         if(!item.mobile()) return;
-        for(int k=0;k<4;k++) {
+        for(int k=C;k<=(home.lab>=0?E:A);++k) {
             supply[k]+=count*max(0.,item.value[k]);
             if(room>=0) fixed[home.key(room,k)]-=item.value[k];
         }
@@ -62,7 +62,7 @@ inline Problem targets(const Home& home) {
     for(int i=0;i<int(home.catalog.size());i++) account(home.catalog[i],home.stock[i],-1);
     for(int r=0;r<home.count();++r) {
         auto& room=home.rooms[r];
-        for(int k=0;k<4;k++) p.now[home.key(r,k)]+=room.value[k];
+        for(int k=C;k<=(r==home.lab?E:A);++k) p.now[home.key(r,k)]+=room.value[k];
         for(auto piece:room.pieces) if(!piece.pinned) account(home.catalog[piece.id],1,r);
     }
     for(int i=0;i<home.size();i++) fixed[i]+=p.now[i];
@@ -107,6 +107,8 @@ inline Problem targets(const Home& home) {
     }
     levels[home.key(0,A)]=home.stage=="grow"?Tier{1,5,10}:
         home.stage=="seven" || production==1?Tier{5,20,40}:production==0?Tier{20,40,60}:Tier{};
+    // The expanded pool first opens above 10 and is guaranteed at 50.
+    if(home.lab>=0) levels[home.key(home.lab,E)]={11,11,50};
     // Reserve existing effects only after evaluating every room against the same inventory.
     for(int r=0;r<home.count();r++) if(priority[r]<=home.count()) {
         auto& z=home.rooms[r];
@@ -119,16 +121,16 @@ inline Problem targets(const Home& home) {
             for(double& v:levels[i]) v=max(v,reserve[i]);
         }
     }
-    for(int k=0;k<4;k++) {
+    for(int k=C;k<=(home.lab>=0?E:A);++k) {
         vector<int> keys;
-        for(int r=0;r<(k==A?1:home.count());r++) {
+        for(int r=0;r<(k>=A?1:home.count());r++) {
             int i=home.key(r,k);
             if(levels[i]==Tier{}) continue;
             keys.push_back(i);
             assigned[i]=min(fixed[i],levels[i][2]);
         }
         auto byRank=keys;
-        if(k!=A) std::stable_sort(byRank.begin(),byRank.end(),[&](int a,int b){return priority[a/3]<priority[b/3];});
+        if(k<A) std::stable_sort(byRank.begin(),byRank.end(),[&](int a,int b){return priority[a/3]<priority[b/3];});
         double left=supply[k];
         for(int i:byRank) {
             double v=min(left,max(0.,levels[i][0]-assigned[i]));
@@ -150,14 +152,6 @@ inline Problem targets(const Home& home) {
                 p.now[i]-=offset; p.order.push_back(i);
             }
         }
-    }
-    if(home.lab>=0) {
-        int i=home.key(home.lab,E);
-        p.now[i]=home.rooms[home.lab].value[E];
-        double available=p.now[i];
-        for(int j=0;j<int(home.catalog.size());++j) available+=home.stock[j]*home.catalog[j].value[E];
-        p.basic[i]=p.need[i]=min(50.,available);
-        p.order.push_back(i);
     }
     p.total=sum(p.need)+sum(p.basic);
     return p;

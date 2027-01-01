@@ -35,16 +35,14 @@ inline void includeLab(std::string& input, const RoomSnapshot& s, const World& w
     std::set<std::string> keys;
     std::vector<int> movable;
     int index = 0;
-    bool stock = false;
     for (auto& i : job.items) {
         if (!(i.flags & 2) && explorationItem(i.key)) {
-            if (i.room.empty()) stock = true;
             if (i.room.empty() || i.room == room) keys.insert(i.key);
             if (i.room == room && owned.count(i.id) && equal(i, owned.at(i.id))) movable.push_back(index);
         }
         if (i.room == room) ++index;
     }
-    if (!stock || sum.evolution >= 50) return;
+    if (keys.empty()) return;
     std::ostringstream out;
     out.imbue(std::locale::classic());
     out << room;

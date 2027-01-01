@@ -81,8 +81,8 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     CHECK(solve(next, job).steps.empty());
     CHECK(std::string(solver(next.input.c_str())).find("error") != 0);
     {
-        // Hold ordinary utility at 100%. A shortfall in this room can still
-        // open the drawer, but exactly 90% must leave old stock untouched.
+        // Evolution alone is below 90%, but the household already meets
+        // its threshold. Only a new delivery may be placed in that case.
         auto house = w;
         auto fixed = a;
         auto copies = job;
@@ -100,12 +100,17 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
         CHECK(state.lab >= 0 && state.rooms[state.lab].pieces.front().pinned);
         auto automatic = puref::parse(request(44, {{2, chair}}).input.c_str());
         CHECK(!automatic.rooms[automatic.lab].pieces.front().pinned);
-        auto refill = solve(low, copies);
-        CHECK(refill.before > .90 && refill.mode == "global" && !refill.steps.empty());
+        auto enough = solve(low, copies);
+        CHECK(enough.before > .90 && enough.mode == "new" && enough.steps.empty());
+        auto delivery = pf::demand(s, g, house, fixed, study, copies, {4});
+        auto add = pf::preflight(delivery.input, solver(delivery.input.c_str()), copies, {4});
+        CHECK(add.mode == "new" && add.steps.size() == 1 && add.steps.front().id == 4);
+        CHECK(add.steps.front().room == lab.substr(5) && pf::equal(add.finalRows.at(2), chair));
+        for (Id id = 6; id <= 12; ++id) copies.items.push_back(item(id, chair.key));
+        auto refill = solve(request(5), copies);
+        CHECK(refill.usage < .90 && refill.mode == "global" && !refill.steps.empty());
         CHECK(pf::equal(refill.finalRows.at(2), chair));
         for (auto& step : refill.steps) CHECK(step.room == lab.substr(5));
-        auto enough = solve(request(45), copies);
-        CHECK(enough.mode == "new" && enough.steps.empty());
         auto off = study;
         off.record.history.explore = false;
         auto idle = pf::demand(s, g, house, fixed, off, copies, {});
@@ -135,5 +140,5 @@ void exploration(RoomSnapshot s, Profiles g, World w, Today a) {
     reload.load(path, now);
     CHECK(reload.owned.rows.empty() && pf::withdraw(next, job, reload.owned.rows).steps.empty());
     CHECK(std::filesystem::remove(path));
-    std::cout << "PF3/PF4 transfer, joint layout, 90% boundary, ownership and withdrawal OK\n";
+    std::cout << "PF3/PF4 transfer, joint layout, household threshold, ownership and withdrawal OK\n";
 }

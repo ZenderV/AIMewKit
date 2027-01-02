@@ -4,11 +4,13 @@
 
 > **安装前请先备份存档。** 首次安装或升级前，请完全退出游戏，按 Win + R 打开 %APPDATA%\Glaiel Games\Mewgenics，将对应账号下的整个 saves 文件夹复制到其他位置。安装器备份的旧 DLL 不能恢复游戏存档。
 
-**主分支源码 v0.2.0（尚未发布）**　·　Windows 64 位　·　Steam 构建 **27561992**
+**v0.2.0 不稳定预发布版**　·　Windows 64 位　·　Steam 构建 **27561992**
 
-[已发布的玩家版](https://github.com/ZenderV/AIMewKit/releases/latest) · [更新说明](docs/CHANGELOG.md) · [玩家手册](docs/PLAYER.md) · [从源码构建](docs/BUILD.md)
+[下载 v0.2.0 玩家包](https://github.com/ZenderV/AIMewKit/releases/download/v0.2.0/AIMewKit-v0.2.0.zip) · [发布页和校验值](https://github.com/ZenderV/AIMewKit/releases/tag/v0.2.0) · [上一稳定版 v0.1.12](https://github.com/ZenderV/AIMewKit/releases/tag/v0.1.12)
 
-当前主分支包含 pureX 2.0、原生 pureF 和[家园模拟器](sim/README.md)。需要现成安装包请前往 [v0.1.12 发布页](https://github.com/ZenderV/AIMewKit/releases/tag/v0.1.12)。以下新功能说明对应主分支源码。
+本版加入 pureX 2.0 多变异繁育和原生 pureF 家具调度。建议先用存档副本试用，保留「投送前逐只确认」。同日调房或入箱后直接退出，重读时请核对位置，已经完成的投送可能已单独保存。
+
+[更新说明与实测范围](docs/CHANGELOG.md) · [玩家手册](docs/PLAYER.md) · [家园模拟器](sim/README.md) · [从源码构建](docs/BUILD.md)
 
 > **旧档初始化可选。** 已在一份三房旧档副本上实测收纳、重摆、调房和过夜。新旧存档都可以直接点「一键布置」，无需手动锁猫。
 
@@ -18,17 +20,17 @@
 2. **指定变异**。打开猫舍设置，在「繁育目标」选择家中已经出现的变异。十个部位可逐项添加、替换或取消。选满后仍能继续探索，也能关闭探索，保留现有组合。
 3. **按需出征**。满配提示表示推荐队伍已达目标。想出发时再点击「选猫出征」，也可以留家过夜。助手不会自动发队。
 
-## 安装与卸载（主分支本地构建）
+## 安装、升级与卸载
 
 先备份存档，正常启动一次游戏后完全退出。在 Steam 库中右键游戏，选择 **管理 → 浏览本地文件**，找到含有 `Mewgenics.exe` 和 `resources.gpak` 的目录。其他游戏构建尚未验证。
 
-1. 按[构建说明](docs/BUILD.md)在本机生成 AIMewKit-v0.2.0.zip。GitHub 的 **Code → Download ZIP** 只包含源码。
+1. 从 [v0.2.0 发布页](https://github.com/ZenderV/AIMewKit/releases/tag/v0.2.0) 的 **Assets** 下载 `AIMewKit-v0.2.0.zip`。GitHub 的 **Source code** 和 **Code → Download ZIP** 只包含源码。
 2. 将整个 ZIP 解压到游戏目录外，保留 `files` 目录。Windows 需要安装简体中文字体。若已有其他加载器，请先备份，遇到同名文件冲突时停止安装。
 3. 选择下列一种方式安装，然后从 Steam 启动游戏。
 
 | 方式 | 操作 |
 | --- | --- |
-| [安装器与升级说明](distribution/installer/安装说明.txt) | 运行 `安装养猫助手.exe`，选择游戏目录中的 `Mewgenics.exe`。安装器使用 .NET Framework 4.8。 |
+| [安装器与升级说明](distribution/installer/安装说明.txt) | 运行 `安装养猫助手.exe`，选择游戏目录中的 `Mewgenics.exe`。可从 v0.1.12 直接升级。安装器使用 .NET Framework 4.8。 |
 | [首次手动安装](distribution/installer/手动安装指南.txt) | 无需运行包内两个 EXE。用 Edge 或 Chrome 打开 `手动安装/生成侧栏.html`，按提示选择游戏文件，保存 `house.swf` 到解压目录的 `files/mods/RoomCatList/swfs/`，再按指南复制文件。 |
 
 手动安装网页可断网使用，只在本机读取游戏文件。**直接复制刚解压的 `files` 会缺少家园侧栏。** 两种方式都会在游戏启动时加载插件 DLL。
